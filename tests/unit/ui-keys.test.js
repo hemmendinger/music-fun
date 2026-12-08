@@ -1,0 +1,168 @@
+// @ts-check
+// The computer keys, the drum letters, and the page put together in a
+// container that is not on the page.
+
+import { test, assert } from '../harness.js';
+import { makeRig, bassRows } from './session-fakes.test.js';
+import { createComputerKeys, isTyping, KEY_LABELS } from '../../app/ui/keys.js';
+import { createPage } from '../../app/ui/page.js';
+import { instrumentsFromPatches, createSilentEngine } from '../../app/ui/silent-engine.js';
+
+/** A key event as the page would get it. */
+function key(code, extra = {}) {
+  let prevented = false;
+  return Object.assign({
+    code, repeat: false, ctrlKey: false, altKey: false, metaKey: false, timeStamp: undefined, target: document.body,
+    preventDefault: () => { prevented = true; },
+    prevented: () => prevented
+  }, extra);
+}
+
+function keysRig(setup = {}, started = true) {
+  const rig = makeRig(setup);
+  let stageOnly = false;
+  const keys = createComputerKeys({
+    run: (fn) => fn(rig.session),
+    started: () => started,
+    drumsOn: () => rig.snap().options.qwertyDrums,
+    drumGroup: () => rig.session.drumGroupId(),
+    toggleStageOnly: () => { stageOnly = !stageOnly; }
+  });
+  return { rig, keys, stageOnly: () => stageOnly };
+}
+
+test('computer keys: numbers choose a group, arrows the next or previous, brackets the section', () => {
+  const { rig, keys } = keysRig();
+  const event = key('Digit3');
+  assert.equal(keys.keyDown(event), true);
+  assert.equal(event.prevented(), true);
+  assert.equal(rig.snap().selected?.id, 'drums');
+  keys.keyDown(key('Numpad2'));
+  assert.equal(rig.snap().selected?.id, 'lead');
+  keys.keyDown(key('Digit9'));
+  assert.equal(rig.snap().selected?.id, 'lead', 'a number with no group does nothing');
+  keys.keyDown(key('ArrowRight'));
+  assert.equal(rig.snap().selected?.id, 'drums');
+  keys.keyDown(key('ArrowLeft'));
+  keys.keyDown(key('ArrowLeft'));
+  assert.equal(rig.snap().selected?.id, 'bass');
+  keys.keyDown(key('ArrowLeft'));
+  assert.equal(rig.snap().selected?.id, 'pad', 'it goes round');
+
+  keys.keyDown(key('BracketRight'));
+  assert.equal(rig.snap().sections.find((s) => s.current)?.id, 'b');
+  keys.keyDown(key('BracketLeft'));
+  keys.keyDown(key('BracketLeft'));
+  assert.equal(rig.snap().sections.find((s) => s.current)?.id, 'c');
+  assert.equal(keys.keyDown(key('KeyQ')), false, 'other keys are left alone');
+});
+
+test('computer keys: Preview, Repeat, Start over, Stage only and Esc', () => {
+  const { rig, keys, stageOnly } = keysRig();
+  keys.keyDown(key('Comma'));
+  assert.equal(rig.snap().preview.playing, true);
+  keys.keyDown(key('Comma'));
+  assert.equal(rig.snap().preview.playing, false, 'the same key stops it');
+  keys.keyDown(key('Period'));
+  assert.equal(rig.group('bass').repeating, true);
+  keys.keyDown(key('Period'));
+  assert.equal(rig.group('bass').repeating, false);
+  rig.playRows([[10, 45]]);
+  keys.keyDown(key('Backspace'));
+  assert.equal(rig.snap().selected?.next, 0);
+  keys.keyDown(key('Backquote'));
+  assert.equal(stageOnly(), true);
+  keys.keyDown(key('Backquote'));
+  assert.equal(stageOnly(), false);
+
+  rig.playRows(bassRows(11));
+  assert.equal(rig.group('bass').repeating, true);
+  const before = rig.engineCalls('allOff').length;
+  keys.keyDown(key('Escape', { target: document.createElement('input') }));
+  assert.equal(rig.engineCalls('allOff').length, before + 1, 'Esc stops everything, even from a form control');
+  assert.equal(rig.group('bass').repeating, false);
+});
+
+test('computer keys: nothing fires from a form control, with Ctrl, Alt or the Windows key, or on key repeat', () => {
+  const { rig, keys } = keysRig({ options: { qwertyDrums: true } });
+  for (const tag of ['input', 'select', 'textarea']) {
+    assert.equal(keys.keyDown(key('Digit2', { target: document.createElement(tag) })), false, tag);
+    assert.equal(keys.keyDown(key('KeyA', { target: document.createElement(tag) })), false, tag);
+  }
+  const editable = document.createElement('div');
+  editable.contentEditable = 'true';
+  document.body.append(editable);
+  assert.ok(isTyping(editable));
+  editable.remove();
+  assert.equal(keys.keyDown(key('Digit2', { ctrlKey: true })), false);
+  assert.equal(keys.keyDown(key('Digit2', { altKey: true })), false);
+  assert.equal(keys.keyDown(key('Digit2', { metaKey: true })), false);
+  assert.equal(keys.keyDown(key('Period', { repeat: true })), true, 'a held key is swallowed');
+  assert.equal(rig.snap().selected?.id, 'bass');
+  assert.equal(rig.group('bass').repeating, false);
+  assert.equal(rig.engineCalls('noteOn').length, 0);
+});
+
+test('drum letters: only with the option on, played on the drum group with their own key names', () => {
+  const { rig, keys } = keysRig();
+  assert.equal(keys.keyDown(key('KeyA')), false, 'off by default');
+  assert.equal(rig.engineCalls('noteOn').length, 0);
+
+  rig.session.setOption('qwertyDrums', true);
+  const expected = [['KeyA', 60], ['KeyS', 62], ['KeyD', 63], ['KeyF', 65], ['KeyJ', 66], ['KeyK', 70], ['KeyL', 69]];
+  for (const [code, note] of expected) {
+    assert.equal(keys.keyDown(key(code)), true, code);
+    assert.equal(keys.keyDown(key(code, { repeat: true })), true, code + ' held');
+    keys.keyUp(key(code));
+  }
+  const ons = rig.engineCalls('noteOn');
+  assert.deepEqual(ons.map((call) => [call.args[0], call.args[1]]), expected.map(([, note]) => ['drums', note]), 'one sound each, on the drums, though the bass is chosen');
+  assert.equal(rig.engineCalls('noteOff').length, 7);
+  assert.equal(rig.snap().selected?.id, 'bass');
+  assert.equal(rig.group('drums').progress.index, 1, 'the kick was the first drum the part wanted');
+
+  // A MIDI key of the same note is a different key.
+  keys.keyDown(key('KeyA'));
+  rig.press(60);
+  rig.release(60);
+  assert.deepEqual(rig.snap().selected?.held, [60], 'the computer kick is still held');
+  keys.letGo();
+  assert.deepEqual(rig.snap().selected?.held, [], 'losing the window lets it go');
+
+  const before = keysRig({ options: { qwertyDrums: true } }, false);
+  assert.equal(before.keys.keyDown(key('KeyA')), false, 'nothing before Start');
+});
+
+test('the page in a container: it builds, shows the session, and goes to Stage only and back', async () => {
+  const rig = makeRig();
+  const root = document.createElement('div');
+  let starts = 0;
+  const page = createPage(root, { storage: null, onStart: () => starts++ });
+  page.setSession(rig.session, instrumentsFromPatches());
+  page.setStatus({ kind: 'info', lines: ['Click Start to turn on the sound and listen for your keyboard.'] });
+  assert.equal(root.querySelectorAll('button.group').length, 4);
+  assert.equal(page.parts.songChooser.hidden, true, 'one song: no chooser');
+  assert.equal(page.parts.status.textContent, 'Click Start to turn on the sound and listen for your keyboard.');
+  assert.ok(page.parts.stopButton.disabled, 'nothing to stop before Start');
+  page.parts.startButton.click();
+  assert.equal(starts, 1);
+
+  page.setStarted(true);
+  rig.session.selectGroup('lead');
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.equal(/** @type {HTMLButtonElement} */ (page.parts.groups.buttonOf('lead')).getAttribute('aria-pressed'), 'true', 'a change is drawn on the next frame');
+  assert.equal(page.parts.part.parts.prompt.textContent, 'Press the lit key: E4.');
+
+  page.keys.keyDown(key('Backquote'));
+  assert.ok(root.classList.contains('stage-only'));
+  /** @type {HTMLButtonElement} */ (root.querySelector('#showControls')).click();
+  assert.ok(!root.classList.contains('stage-only'));
+
+  page.setStatus({ kind: 'bad', lines: ['Chrome is blocking MIDI for this page.', 'Click the icon.'] });
+  assert.equal(page.parts.help.hidden, false, 'a problem shows its help under the top line');
+  assert.equal(page.parts.help.textContent, 'Click the icon.');
+
+  const silent = createSilentEngine();
+  assert.deepEqual(silent.instruments().map((i) => i.id), ['bass', 'lead', 'guitar', 'voice', 'drums']);
+  assert.equal(silent.noteOn('bass', 60, 100).silent, true);
+});

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>music-fun</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app/app.css">
+</head>
+<body>
+<div id="app">
+  <p class="opening" id="opening">Opening music-fun…</p>
+</div>
+<noscript><p class="opening">music-fun needs JavaScript to be switched on.</p></noscript>
+<script>
+  // Opened as a file, the page cannot load its own parts: say what to do instead.
+  if (location.protocol === 'file:') {
+    var opening = document.getElementById('opening');
+    opening.className = 'opening bad';
+    opening.textContent = 'This page was opened as a file, so it cannot load. Start the local server with ' +
+      '"python tools/serve.py" in the music-fun folder, then open http://127.0.0.1:8000/ in Chrome.';
+  }
+</script>
+<script type="module" src="app/main.js"></script>
+</body>
+</html>

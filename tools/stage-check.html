@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stage check</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1115;
+    --panel: #181b21;
+    --line: #2b303a;
+    --text: #e9ebef;
+    --dim: #9ba4b3;
+    --accent: #7cc4ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1280px; margin: 0 auto; padding: 24px; display: grid; gap: 16px; }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  header p { margin: 0; color: var(--dim); }
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .columns { grid-template-columns: 1fr; } }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    min-width: 0;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  h2.sub { margin-top: 18px; }
+  .note { color: var(--dim); font-size: 0.9rem; margin: 10px 0 0; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button {
+    font: inherit;
+    color: var(--text);
+    background: #2a3140;
+    border: 1px solid #3a4354;
+    border-radius: 8px;
+    padding: 6px 14px;
+    cursor: pointer;
+  }
+  button:hover { background: #343d50; }
+  button[aria-pressed="true"] { background: #1f6fb5; border-color: #2b82cf; }
+  canvas#stage {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    background: #0f1115;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 4px 6px 4px 0; vertical-align: middle; }
+  td.name { white-space: nowrap; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+  #status { margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; border-left: 4px solid var(--accent); background: #141a22; min-height: 2.6em; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Stage check</h1>
+    <p>A look at the stage and its dancers in motion. There is no sound and no keyboard here: use the buttons.</p>
+  </header>
+
+  <section aria-labelledby="h-stage">
+    <h2 id="h-stage">Stage</h2>
+    <canvas id="stage" width="1280" height="720" role="img" aria-label="Five groups of dancers on five staircases in front of a wall of lamps"></canvas>
+    <div id="status" role="status" aria-live="polite">Every group is standing on its home step.</div>
+  </section>
+
+  <div class="columns">
+    <section aria-labelledby="h-groups">
+      <h2 id="h-groups">Groups</h2>
+      <table aria-labelledby="h-groups"><tbody id="groupRows"></tbody></table>
+      <p class="note">"Walk on" goes one step to the right and, past the top step, round to the bottom one. The buttons on the right act on the group you choose here.</p>
+      <h2 class="sub">Everyone</h2>
+      <div class="actions">
+        <button id="allUp" type="button">Everyone step up</button>
+        <button id="allDown" type="button">Everyone step down</button>
+        <button id="reset" type="button">Start over</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-chosen">
+      <h2 id="h-chosen">Chosen group: <span id="chosenName"></span></h2>
+      <h2 class="sub">Wrong note</h2>
+      <div class="actions">
+        <button type="button" data-react="stumble">Stumble</button>
+        <button type="button" data-react="fall">Fall down</button>
+        <button type="button" data-react="shake">Shake head</button>
+      </div>
+      <h2 class="sub">Routine</h2>
+      <div class="actions">
+        <button type="button" data-routine="cheer">Cheer</button>
+        <button type="button" data-routine="spin">Spin</button>
+        <button type="button" data-routine="wave">Wave</button>
+      </div>
+      <h2 class="sub">How it is shown</h2>
+      <div class="actions">
+        <button type="button" data-state="selected" aria-pressed="false">Selected</button>
+        <button type="button" data-state="looping" aria-pressed="false">Looping</button>
+        <button type="button" data-state="resting" aria-pressed="false">Resting</button>
+        <button type="button" id="auto" aria-pressed="false">Step by itself</button>
+      </div>
+      <h2 class="sub">Beat, camera and finale</h2>
+      <div class="actions">
+        <button type="button" id="beat" aria-pressed="false">Beat at 121 a minute</button>
+        <button type="button" id="wide">Camera: whole stage</button>
+        <button type="button" id="follow">Camera: follow this group</button>
+        <button type="button" id="finale" aria-pressed="false">Finale</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script type="module">
+// @ts-check
+import { createStage } from '../app/stage/stage.js';
+
+const GROUPS = [
+  { id: 'bass',   label: 'Giraffe athletes', instrument: 'bass',   figure: 'giraffeAthlete', color: '#f2a03d' },
+  { id: 'keys',   label: 'Cat swimmers',     instrument: 'lead',   figure: 'catSwimmer',     color: '#e0457b' },
+  { id: 'drums',  label: 'Jackal mummies',   instrument: 'drums',  figure: 'jackalMummy',    color: '#d8c9a8' },
+  { id: 'guitar', label: 'Dino skeletons',   instrument: 'guitar', figure: 'dinoSkeleton',   color: '#9fb4d9' },
+  { id: 'voice',  label: 'Parrot robots',    instrument: 'voice',  figure: 'parrotRobot',    color: '#39c5a0' }
+];
+const BEAT_MS = 60000 / 121;
+const QUICK_MS = 150;
+
+const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('stage'));
+const status = /** @type {HTMLElement} */ (document.getElementById('status'));
+const stage = createStage(canvas);
+
+/** @type {Map<string, number>} */
+const leads = new Map();
+/** @type {Map<string, number>} */
+const lastMoveAt = new Map();
+/** @type {Map<string, { selected: boolean, looping: boolean, resting: boolean }>} */
+const states = new Map();
+let chosen = 'keys';
+let finaleOn = false;
+let beatTimer = 0;
+let beatCount = 0;
+let autoTimer = 0;
+let autoCount = 0;
+
+const labelOf = (id) => (GROUPS.find((g) => g.id === id) || { label: id }).label;
+
+function say(text) {
+  status.textContent = text;
+}
+
+function resetLeads() {
+  for (const g of GROUPS) leads.set(g.id, stage.limits(g.id).home);
+}
+
+function startOver() {
+  stage.setGroups(GROUPS);
+  for (const g of GROUPS) states.set(g.id, { selected: false, looping: false, resting: false });
+  finaleOn = false;
+  resetLeads();
+  stage.setCamera('wide');
+  showChosen();
+  say('Every group is standing on its home step.');
+}
+
+/**
+ * One move of a group, worked out the simple way: up and down stop at the ends
+ * with a hop in place; walking on goes round from the top step to the bottom one.
+ * @param {string} id
+ * @param {'up' | 'down' | 'walk'} way
+ */
+function move(id, way) {
+  const lim = stage.limits(id);
+  const from = /** @type {number} */ (leads.get(id));
+  const now = performance.now();
+  let to = from;
+  /** @type {import('../app/types.js').Move['kind']} */
+  let kind = 'blocked';
+  if (finaleOn && way !== 'down') {
+    to = from >= lim.max ? lim.min : from + 1;
+    kind = to < from ? 'wrap' : 'right';
+  } else if (finaleOn) {
+    to = from <= lim.min ? lim.max : from - 1;
+    kind = 'down';
+  } else if (way === 'up') {
+    if (from < lim.max) { to = from + 1; kind = 'up'; }
+  } else if (way === 'down') {
+    if (from > lim.min) { to = from - 1; kind = 'down'; }
+  } else {
+    to = from >= lim.max ? lim.min : from + 1;
+    kind = to < from ? 'wrap' : 'right';
+  }
+  const quick = now - (lastMoveAt.get(id) || -1e9) < QUICK_MS;
+  lastMoveAt.set(id, now);
+  leads.set(id, to);
+  stage.step(id, { fromStep: from, toStep: to, kind, quick }, now);
+  const where = finaleOn ? 'place ' + (to + 1) + ' of ' + lim.count + ' on the finale path' : 'step ' + (to + 1) + ' of 12';
+  say(labelOf(id) + ': ' + (kind === 'blocked' ? 'hop in place at the end, ' : '') + 'leader on ' + where + '.');
+}
+
+function button(text, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = text;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function buildRows() {
+  const rows = /** @type {HTMLElement} */ (document.getElementById('groupRows'));
+  for (const g of GROUPS) {
+    const tr = document.createElement('tr');
+    const name = document.createElement('td');
+    name.className = 'name';
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    swatch.style.background = g.color;
+    name.append(swatch, g.label);
+    const buttons = document.createElement('td');
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    const choose = button('Choose', () => {
+      chosen = g.id;
+      showChosen();
+    });
+    choose.dataset.choose = g.id;
+    actions.append(
+      button('Step up', () => move(g.id, 'up')),
+      button('Step down', () => move(g.id, 'down')),
+      button('Walk on', () => move(g.id, 'walk')),
+      choose
+    );
+    buttons.append(actions);
+    tr.append(name, buttons);
+    rows.append(tr);
+  }
+}
+
+function showChosen() {
+  /** @type {HTMLElement} */ (document.getElementById('chosenName')).textContent = labelOf(chosen);
+  for (const b of document.querySelectorAll('[data-choose]')) {
+    b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */ (b).dataset.choose === chosen));
+  }
+  const state = states.get(chosen);
+  for (const b of document.querySelectorAll('[data-state]')) {
+    const key = /** @type {HTMLElement} */ (b).dataset.state;
+    b.setAttribute('aria-pressed', String(!!(state && key && state[key])));
+  }
+}
+
+function wire() {
+  for (const b of document.querySelectorAll('[data-react]')) {
+    b.addEventListener('click', () => {
+      const name = /** @type {HTMLElement} */ (b).dataset.react || '';
+      stage.react(chosen, name, performance.now());
+      say(labelOf(chosen) + ': ' + (b.textContent || '').toLowerCase() + '.');
+    });
+  }
+  for (const b of document.querySelectorAll('[data-routine]')) {
+    b.addEventListener('click', () => {
+      const name = /** @type {HTMLElement} */ (b).dataset.routine || '';
+      stage.routine(chosen, name, performance.now());
+      say(labelOf(chosen) + ': ' + (b.textContent || '').toLowerCase() + '.');
+    });
+  }
+  for (const b of document.querySelectorAll('[data-state]')) {
+    b.addEventListener('click', () => {
+      const key = /** @type {'selected' | 'looping' | 'resting'} */ (/** @type {HTMLElement} */ (b).dataset.state);
+      const state = /** @type {{ selected: boolean, looping: boolean, resting: boolean }} */ (states.get(chosen));
+      if (key === 'selected' && !state.selected) {
+        // Only one group is played from the keyboard at a time.
+        for (const [id, other] of states) {
+          if (other.selected) {
+            other.selected = false;
+            stage.setGroupState(id, { selected: false });
+          }
+        }
+      }
+      state[key] = !state[key];
+      stage.setGroupState(chosen, { [key]: state[key] });
+      showChosen();
+      say(labelOf(chosen) + ': ' + key + ' is ' + (state[key] ? 'on' : 'off') + '.');
+    });
+  }
+
+  const beatButton = /** @type {HTMLElement} */ (document.getElementById('beat'));
+  beatButton.addEventListener('click', () => {
+    if (beatTimer) {
+      clearInterval(beatTimer);
+      beatTimer = 0;
+      say('The beat has stopped.');
+    } else {
+      beatCount = 0;
+      const tick = () => stage.beat(performance.now(), beatCount++ % 4 === 0);
+      tick();
+      beatTimer = setInterval(tick, BEAT_MS);
+      say('The beat is on: the lamps pulse 121 times a minute, more on the first beat of each bar.');
+    }
+    beatButton.setAttribute('aria-pressed', String(!!beatTimer));
+  });
+
+  const autoButton = /** @type {HTMLElement} */ (document.getElementById('auto'));
+  autoButton.addEventListener('click', () => {
+    if (autoTimer) {
+      clearInterval(autoTimer);
+      autoTimer = 0;
+      say('Stepping by itself has stopped.');
+    } else {
+      autoCount = 0;
+      const pattern = ['up', 'up', 'up', 'down', 'down', 'up', 'down', 'down'];
+      autoTimer = setInterval(() => move(chosen, /** @type {'up' | 'down'} */ (pattern[autoCount++ % pattern.length])), BEAT_MS / 2);
+      say(labelOf(chosen) + ' steps by itself, twice a beat.');
+    }
+    autoButton.setAttribute('aria-pressed', String(!!autoTimer));
+  });
+
+  /** @type {HTMLElement} */ (document.getElementById('wide')).addEventListener('click', () => {
+    stage.setCamera('wide');
+    say('The camera shows the whole stage.');
+  });
+  /** @type {HTMLElement} */ (document.getElementById('follow')).addEventListener('click', () => {
+    stage.setCamera('follow', chosen);
+    say('The camera follows the ' + labelOf(chosen).toLowerCase() + '.');
+  });
+
+  const finaleButton = /** @type {HTMLElement} */ (document.getElementById('finale'));
+  finaleButton.addEventListener('click', () => {
+    finaleOn = !finaleOn;
+    stage.setFinale(finaleOn, performance.now());
+    resetLeads();
+    finaleButton.setAttribute('aria-pressed', String(finaleOn));
+    say(finaleOn ? 'Finale: everyone joins one path round the stage. Step up and Walk on move along it.' : 'Finale over: everyone is back on their lanes.');
+  });
+
+  /** @type {HTMLElement} */ (document.getElementById('allUp')).addEventListener('click', () => GROUPS.forEach((g) => move(g.id, 'up')));
+  /** @type {HTMLElement} */ (document.getElementById('allDown')).addEventListener('click', () => GROUPS.forEach((g) => move(g.id, 'down')));
+  /** @type {HTMLElement} */ (document.getElementById('reset')).addEventListener('click', () => {
+    if (finaleOn) {
+      /** @type {HTMLElement} */ (document.getElementById('finale')).setAttribute('aria-pressed', 'false');
+    }
+    startOver();
+  });
+}
+
+buildRows();
+wire();
+startOver();
+stage.start();
+</script>
+</body>
+</html>

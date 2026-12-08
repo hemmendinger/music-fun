@@ -134,6 +134,17 @@
   #lastNote { font-size: 5rem; font-weight: 700; line-height: 1; min-width: 2.6ch; color: var(--good); }
   #lastKey.empty #lastNote, #lastKey.released #lastNote { color: var(--dim); }
   #lastDetail { font-size: 1.15rem; color: var(--dim); }
+  #riffSelect { max-width: 100%; }
+  #riffChips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .chip {
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #10141b;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .chip.on { background: var(--good); border-color: var(--good); color: #0f1115; font-weight: 600; }
   @media (max-width: 600px) {
     .setting { grid-template-columns: 1fr 6em; }
     .setting input, .setting select { grid-column: 1 / -1; grid-row: 2; }
@@ -146,6 +157,16 @@
     <h1>Sound palette</h1>
     <p>Two sounds built in the style of the song's bass and keyboard riff. Play them from your keyboard, tune them by ear against the record, then copy the settings back.</p>
   </header>
+
+  <section id="riffPanel" aria-labelledby="h-riff" hidden>
+    <h2 id="h-riff">Riff to play</h2>
+    <div class="actions">
+      <select id="riffSelect" aria-labelledby="h-riff"></select>
+      <button id="riffPreview" type="button">Preview</button>
+    </div>
+    <div id="riffChips" role="list"></div>
+    <p class="note">Preview plays the phrase so you can hear it. Then play the same keys yourself, in the same order.</p>
+  </section>
 
   <div class="columns">
     <section aria-labelledby="h-steps">
@@ -525,6 +546,10 @@ const copyButton = el('copy');
 const resetButton = el('reset');
 const copyNote = el('copyNote');
 const settingsText = el('settingsText');
+const riffPanel = el('riffPanel');
+const riffSelect = el('riffSelect');
+const riffChips = el('riffChips');
+const riffPreview = el('riffPreview');
 
 let audio = null;     // the live AudioContext, made inside the Start click
 let synth = null;
@@ -544,6 +569,10 @@ const attached = new Map();    // input id -> input we are listening to
 const openErrors = new Map();  // input id -> why it would not open
 const delays = [];             // recent keyboard-to-page delays in ms
 const meterData = new Float32Array(1024);
+const previewVoices = [];      // voices of the phrase being previewed
+const previewTimers = [];      // pending timers of that preview
+let riffs = {};                // riff name -> riff, from riffs.local.js
+let previewing = false;
 
 const DENIED_HELP = [
   'Chrome is blocking MIDI for this page.',
@@ -775,6 +804,7 @@ function noteOff(key, note, name) {
 
 // Stops every sounding key, or only those from one input.
 function releaseAll(inputId) {
+  if (!inputId) stopPreview();
   if (!audio) return;
   const now = audio.currentTime;
   for (const key of [...keyPatch.keys()]) {
@@ -976,6 +1006,93 @@ function testTone() {
   setTimeout(() => noteOff(key, note, 'Test tone'), 300);
 }
 
+// ---------- Riff to play ----------
+
+function currentRiff() {
+  return riffs[riffSelect.value];
+}
+
+// One numbered chip per step, showing the key to press.
+function showRiffChips() {
+  const riff = currentRiff();
+  riffChips.replaceChildren(...(riff ? riff.steps : []).map((step, index) => {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.setAttribute('role', 'listitem');
+    chip.textContent = (index + 1) + ' ' + noteName(step.note);
+    return chip;
+  }));
+}
+
+// Marks one chip (or none, with -1) and unmarks the rest.
+function markChip(index) {
+  [...riffChips.children].forEach((chip, i) => chip.classList.toggle('on', i === index));
+}
+
+function setUpRiffs(loaded) {
+  riffs = loaded || {};
+  const names = Object.keys(riffs);
+  if (!names.length) return;
+  riffSelect.replaceChildren(...names.map((name) => {
+    const option = document.createElement('option');
+    option.value = name;
+    option.textContent = riffs[name].label;
+    return option;
+  }));
+  riffSelect.value = names[0];
+  showRiffChips();
+  riffPanel.hidden = false;
+}
+
+function stopPreview() {
+  previewTimers.forEach(clearTimeout);
+  previewTimers.length = 0;
+  if (audio && synth) {
+    previewVoices.forEach((voice) => {
+      voice.released = false;  // the scheduled release must not block cutting the voice short
+      synth.release(voice, audio.currentTime);
+    });
+  }
+  previewVoices.length = 0;
+  previewing = false;
+  markChip(-1);
+  riffPreview.textContent = 'Preview';
+}
+
+// Plays the phrase on its own sound. These voices are not held keys, so noteOn is not used.
+function previewRiff(riff) {
+  if (!audio || audio.state !== 'running') {
+    setStatus('warn', ['Click Start first, then Preview.']);
+    return;
+  }
+  stopPreview();
+  selectPatch(riff.patch);
+  const sixteenth = 60 / riff.tempo / 4;
+  const first = Math.min(...riff.steps.map((step) => step.at));
+  const t0 = audio.currentTime + 0.15 - first * sixteenth;
+  let lastWhen = t0;
+  riff.steps.forEach((step, index) => {
+    const when = t0 + step.at * sixteenth;
+    const voice = synth.start(PATCHES[riff.patch], step.note, step.velocity || 100, when);
+    synth.release(voice, when + sixteenth * 0.75);
+    previewVoices.push(voice);
+    lastWhen = Math.max(lastWhen, when);
+    previewTimers.push(setTimeout(() => markChip(index), (when - audio.currentTime) * 1000));
+  });
+  previewTimers.push(setTimeout(stopPreview, (lastWhen - audio.currentTime) * 1000 + 300));
+  previewing = true;
+  riffPreview.textContent = 'Stop';
+}
+
+// Looks for riffs.local.js; on a machine without it the panel simply stays hidden.
+function loadRiffs() {
+  const script = document.createElement('script');
+  script.src = 'riffs.local.js';
+  script.onload = () => setUpRiffs(window.LOCAL_RIFFS);
+  script.onerror = () => {};
+  document.head.append(script);
+}
+
 // ---------- Set up ----------
 
 function init() {
@@ -988,6 +1105,14 @@ function init() {
   panicButton.addEventListener('click', () => releaseAll());
   copyButton.addEventListener('click', copySettings);
   resetButton.addEventListener('click', resetPatch);
+  riffPreview.addEventListener('click', () => {
+    if (previewing) stopPreview();
+    else if (currentRiff()) previewRiff(currentRiff());
+  });
+  riffSelect.addEventListener('change', () => {
+    stopPreview();
+    showRiffChips();
+  });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') releaseAll();
     if (event.ctrlKey || event.altKey || event.metaKey) return;
@@ -1009,6 +1134,7 @@ function init() {
       }
     }, () => {});
   }
+  loadRiffs();
 }
 
 init();

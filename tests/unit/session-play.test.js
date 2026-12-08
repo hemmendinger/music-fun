@@ -1,0 +1,289 @@
+// @ts-check
+// The session with keys played on it: sound, moves, celebrations, repeats,
+// wrong keys, keys held across changes, and panic.
+
+import { test, assert } from '../harness.js';
+import { makeRig, bassRows, ms, STEP, near } from './session-fakes.test.js';
+
+test('playing a part through: a sound for every key, one move a moment, a cheer, and the repeat lined up on the last key', () => {
+  const rig = makeRig();
+  rig.playRows(bassRows(10));
+
+  const ons = rig.engineCalls('noteOn');
+  assert.deepEqual(ons.map((call) => [call.args[0], call.args[1], call.args[2]]),
+    [['bass', 45, 100], ['bass', 48, 100], ['bass', 50, 100], ['bass', 52, 100]]);
+  assert.ok(rig.keysAllEnded(), 'every key that went down was ended');
+
+  const steps = rig.stageCalls('step', 'bass').filter((call) => call.args[2] <= ms(11.5));
+  assert.deepEqual(steps.map((call) => call.args[1].kind), ['same', 'up', 'up', 'up']);
+  assert.deepEqual(steps.map((call) => call.args[2]), [ms(10), ms(10.5), ms(11), ms(11.5)]);
+
+  assert.deepEqual(rig.stageCalls('routine').map((call) => call.args), [['bass', 'cheer', ms(11.5)]]);
+  assert.ok(rig.stageCalls('setGroupState', 'bass').some((call) => call.args[1].looping === true));
+
+  const bass = rig.group('bass');
+  assert.equal(bass.repeating, true);
+  assert.equal(bass.earned, true);
+  assert.deepEqual(bass.progress, { index: 0, total: 4, rounds: 1 });
+  assert.equal(rig.snap().clock.running, true);
+
+  // The clock was started so that the last key (11.5 s) sits on step 12: step 0 was at 10.0.
+  rig.runTo(12.2);
+  const played = rig.plays('bass');
+  assert.ok(played.length >= 2);
+  assert.ok(near(played[0].when, 10 + 14 * STEP), 'the repeat goes on from the step after the last key: the ghost on step 14');
+  assert.equal(played[0].note, 40);
+  assert.ok(near(played[1].when, 12.0), 'then the top of the part, on the bar line');
+  assert.equal(played[1].note, 45);
+});
+
+test('the repeat plays the right notes at the right times, round after round', () => {
+  const rig = makeRig();
+  rig.playRows(bassRows(10));
+  const stepsBefore = rig.stageCalls('step', 'bass').length;
+  rig.runTo(16.1);
+
+  const played = rig.plays('bass').map((p) => [p.note, Math.round(p.when * 1000) / 1000, Math.round(p.seconds * 1000) / 1000, p.options]);
+  assert.deepEqual(played, [
+    [40, 11.75, 0.1, {}],
+    [45, 12, 0.2, {}], [48, 12.5, 0.2, {}], [50, 13, 0.2, {}], [52, 13.5, 0.2, { slideFrom: 50 }], [40, 13.75, 0.1, {}],
+    [45, 14, 0.2, {}], [48, 14.5, 0.2, {}], [50, 15, 0.2, {}], [52, 15.5, 0.2, { slideFrom: 50 }], [40, 15.75, 0.1, {}],
+    [45, 16, 0.2, {}]
+  ]);
+
+  // Ghost notes sound but move nobody; the others move the dancers at their own time.
+  const moves = rig.stageCalls('step', 'bass').slice(stepsBefore);
+  assert.deepEqual(moves.map((call) => call.args[2]), [12, 12.5, 13, 13.5, 14, 14.5, 15, 15.5, 16].map(ms));
+  assert.deepEqual(moves.slice(0, 4).map((call) => call.args[1].kind), ['down', 'up', 'up', 'up']);
+
+  // The beats light the lamps, the first of each bar a downbeat.
+  const beats = rig.stageCalls('beat').map((call) => [call.args[0], call.args[1]]);
+  assert.deepEqual(beats.filter(([time]) => time >= ms(12) && time <= ms(14)),
+    [[ms(12), true], [ms(12.5), false], [ms(13), false], [ms(13.5), false], [ms(14), true]]);
+
+  rig.setTime(13.1);
+  rig.session.tick();
+  assert.equal(rig.snap().selected.repeatMoment, 2, 'the repeat is on the third moment');
+  assert.deepEqual(rig.snap().clock, { running: true, bar: 2, beat: 3 });
+});
+
+test('playing the part again stops the repeat from the next step, and the clock with it', () => {
+  const rig = makeRig();
+  rig.playRows(bassRows(10));
+  const playerSteps = () => rig.stageCalls('step', 'bass').filter((call) => [14.06, 14.56, 15.06, 15.4].map(ms).includes(call.args[2]));
+  rig.playRows([[14.06, 45], [14.56, 48], [15.06, 50]]);
+  rig.runTo(15.4);
+  const before = rig.plays('bass').length;
+  assert.ok(rig.plays('bass').some((p) => near(p.when, 15.5)), 'the note on 15.5 s is already with the engine');
+  rig.press(52);
+
+  assert.equal(rig.group('bass').repeating, false);
+  assert.equal(rig.snap().clock.running, false, 'the last repeat stopping stops the clock');
+  const cut = rig.engineCalls('cut').map((call) => call.args[0]);
+  const at155 = rig.plays('bass').find((p) => near(p.when, 15.5));
+  assert.ok(at155 && cut.includes(at155.voice), 'the note after the stop is cut');
+  assert.equal(playerSteps().length, 0, 'while it repeated, the player\'s keys moved nobody');
+  assert.equal(rig.stageCalls('routine').length, 1, 'no second cheer while it was repeating');
+
+  rig.release(52);
+  rig.runTo(18);
+  assert.equal(rig.plays('bass').length, before, 'nothing more is played');
+  assert.ok(rig.stageCalls('setGroupState', 'bass').some((call) => call.args[1].looping === false));
+});
+
+test('the loop rules: finishStarts keeps it going until the button; manual waits for the button', () => {
+  const rig = makeRig({ options: { loopRule: 'finishStarts' } });
+  rig.playRows(bassRows(10));
+  assert.equal(rig.group('bass').repeating, true);
+  rig.playRows(bassRows(12.03));
+  assert.equal(rig.group('bass').repeating, true, 'finishing again does not stop it');
+  rig.session.loopButton();
+  assert.equal(rig.group('bass').repeating, false);
+  assert.equal(rig.snap().clock.running, false);
+
+  const manual = makeRig({ options: { loopRule: 'manual' } });
+  manual.playRows(bassRows(10));
+  assert.equal(manual.group('bass').repeating, false, 'finishing starts nothing');
+  assert.equal(manual.group('bass').earned, true);
+  assert.equal(manual.stageCalls('routine').length, 1, 'but it is still cheered');
+  manual.runTo(12);
+  manual.session.loopButton('bass');
+  assert.equal(manual.group('bass').repeating, true);
+  manual.runTo(12.3);
+  const first = manual.plays('bass')[0];
+  assert.ok(near(first.when, 12.1) && first.note === 45, 'from the button, the part starts from the top a moment later');
+  manual.session.loopButton('bass');
+  assert.equal(manual.group('bass').repeating, false);
+
+  const toggles = makeRig();
+  toggles.session.loopButton('bass');
+  assert.equal(toggles.group('bass').repeating, true, 'finishToggles: the button starts it');
+  toggles.session.loopButton('bass');
+  assert.equal(toggles.group('bass').repeating, false, 'and stops it');
+});
+
+test('a second group joins a running clock on the next bar line, in step with the first', () => {
+  const rig = makeRig();
+  rig.playRows(bassRows(10));
+  rig.session.selectGroup('lead');
+  rig.playRows([[12.3, 64], [12.4, 62], [12.5, 60], [12.6, 57]]);
+  assert.equal(rig.group('lead').repeating, true);
+  rig.runTo(15.5);
+  const lead = rig.plays('lead').map((p) => [p.note, Math.round(p.when * 1000) / 1000]);
+  assert.deepEqual(lead, [[64, 14], [62, 14.25], [60, 15], [57, 15.25]], 'from bar 3 (14 s), on the same grid as the bass');
+  assert.ok(rig.plays('bass').some((p) => near(p.when, 14) && p.note === 45), 'both start the bar together');
+});
+
+test('with loopEntry "nextStep" a joining part comes in on the next small step', () => {
+  const rig = makeRig({ options: { loopEntry: 'nextStep' } });
+  rig.playRows(bassRows(10));
+  rig.session.selectGroup('lead');
+  rig.playRows([[12.3, 64], [12.4, 62], [12.5, 60], [12.6, 57]]);
+  rig.runTo(14.1);
+  const lead = rig.plays('lead').map((p) => [p.note, Math.round(p.when * 1000) / 1000]);
+  // Joining at step 22 (12.75 s), which is place 6 of the part: its next notes are on places 8 and 10.
+  assert.deepEqual(lead, [[60, 13], [57, 13.25], [64, 14]]);
+});
+
+test('wrong keys: a reaction after the grace time, the place kept, one-finger pairs forgiven', () => {
+  const rig = makeRig();
+  rig.setTime(10);
+  rig.press(47);
+  assert.equal(rig.stageCalls('react').length, 0, 'held back for a moment');
+  assert.equal(rig.snap().selected.verdict, null);
+  rig.runTo(10.05);
+  assert.deepEqual(rig.stageCalls('react').map((call) => call.args), [['bass', 'stumble', ms(10.05)]]);
+  assert.deepEqual(rig.snap().selected.verdict, { type: 'wrong', note: 47, timeMs: ms(10.05) });
+  assert.equal(rig.snap().selected.next, 0, 'still waiting for the first moment');
+  assert.deepEqual(rig.snap().selected.wanted, [45]);
+
+  rig.press(45);
+  assert.equal(rig.snap().selected.next, 1);
+  assert.deepEqual(rig.snap().selected.verdict, { type: 'hit', note: 45, timeMs: ms(10.05) });
+
+  // The right key with its neighbour at the same instant, either way round.
+  rig.runTo(10.5);
+  rig.press(48);
+  rig.press(49);
+  rig.runTo(11);
+  rig.press(51);
+  rig.press(50);
+  rig.runTo(11.3);
+  assert.equal(rig.stageCalls('react').length, 1, 'no reaction for the neighbours');
+  assert.equal(rig.snap().selected.next, 3);
+
+  rig.press(30);
+  rig.runTo(11.4);
+  assert.equal(rig.stageCalls('react')[1].args[1], 'fall', 'a different reaction from last time');
+});
+
+test('no reaction while the part repeats, but the verdict is still shown', () => {
+  const rig = makeRig();
+  rig.playRows(bassRows(10));
+  rig.runTo(12.2);
+  rig.press(30);
+  rig.runTo(12.4);
+  assert.equal(rig.stageCalls('react').length, 0);
+  assert.equal(rig.snap().selected.verdict.type, 'wrong');
+});
+
+test('a key held across a group change keeps and ends its own sound; a key pressed twice ends the first sound', () => {
+  const rig = makeRig();
+  rig.press(60);
+  rig.session.selectGroup('lead');
+  assert.deepEqual(rig.snap().selected.held, [60]);
+  rig.release(60);
+  const off = rig.engineCalls('noteOff');
+  assert.equal(off.length, 1);
+  assert.equal(off[0].args[0].instrument, 'bass', 'the bass sound it started is the one ended');
+
+  rig.press(64);
+  rig.press(64);
+  const names = rig.engine.calls.map((call) => call.name).filter((name) => name === 'noteOn' || name === 'noteOff');
+  assert.deepEqual(names.slice(-3), ['noteOn', 'noteOff', 'noteOn'], 'the earlier sound ends before the new one starts');
+  rig.release(64);
+  assert.ok(rig.keysAllEnded());
+  assert.deepEqual(rig.snap().selected.held, []);
+});
+
+test('an input that goes away lets go of its own keys only', () => {
+  const rig = makeRig();
+  rig.session.noteDown({ key: 'a|1|60', note: 60, velocity: 90, timeMs: 5000 });
+  rig.session.noteDown({ key: 'a|1|62', note: 62, velocity: 90, timeMs: 5000 });
+  rig.session.noteDown({ key: 'b|1|64', note: 64, velocity: 90, timeMs: 5000 });
+  rig.session.inputGone('a');
+  assert.deepEqual(rig.engineCalls('noteOff').map((call) => call.args[0].note).sort(), [60, 62]);
+  assert.deepEqual(rig.snap().selected.held, [64]);
+});
+
+test('panic: every sound, repeat, key, preview and lesson stops', () => {
+  const rig = makeRig();
+  rig.playRows(bassRows(10));
+  rig.runTo(12.5);
+  rig.press(70);
+  rig.session.preview('lead');
+  rig.session.startLesson('drums');
+  rig.session.panic();
+  const snap = rig.snap();
+  assert.equal(rig.engineCalls('allOff').length, 1);
+  assert.ok(rig.keysAllEnded());
+  assert.equal(snap.clock.running, false);
+  assert.ok(snap.groups.every((g) => !g.repeating));
+  assert.equal(snap.preview.playing, false);
+  assert.equal(snap.lesson, null);
+  assert.deepEqual(snap.selected.held, []);
+  const count = rig.plays().length;
+  rig.runTo(15);
+  assert.equal(rig.plays().length, count);
+});
+
+test('a group with nothing to play in this section dances freely to every key', () => {
+  const rig = makeRig();
+  rig.session.selectGroup('pad');
+  rig.playRows([[10, 60], [10.3, 62], [10.6, 62], [10.9, 59]]);
+  assert.deepEqual(rig.stageCalls('step', 'pad').map((call) => call.args[1].kind), ['same', 'up', 'same', 'down']);
+  assert.deepEqual(rig.engineCalls('noteOn').map((call) => call.args[0]), ['pad', 'pad', 'pad', 'pad']);
+  assert.equal(rig.snap().selected.next, -1);
+  assert.deepEqual(rig.snap().selected.moments, []);
+});
+
+test('a group id on a key plays that group, whichever is selected (drums on the computer keys)', () => {
+  const rig = makeRig();
+  assert.equal(rig.session.drumGroupId(), 'drums');
+  rig.playRows([[10, 60], [10.5, 63], [11, 60], [11.5, 63]], 'drums');
+  assert.equal(rig.group('drums').repeating, true);
+  assert.equal(rig.group('bass').selected, true);
+  assert.deepEqual(rig.engineCalls('noteOn').map((call) => call.args[0]), ['drums', 'drums', 'drums', 'drums']);
+});
+
+test('the mod wheel sweeps, and the selector buttons step through the groups on each press', () => {
+  const rig = makeRig();
+  rig.session.control({ controller: 1, value: 127, timeMs: 5000 });
+  rig.session.control({ controller: 1, value: 0, timeMs: 5000 });
+  assert.deepEqual(rig.engineCalls('setSweep').map((call) => call.args[0]), [1, 0]);
+  rig.session.control({ controller: 105, value: 127, timeMs: 5000 });
+  assert.equal(rig.snap().selected.id, 'lead');
+  rig.session.control({ controller: 105, value: 127, timeMs: 5000 });
+  assert.equal(rig.snap().selected.id, 'lead', 'a button held down counts once');
+  rig.session.control({ controller: 105, value: 0, timeMs: 5000 });
+  rig.session.control({ controller: 107, value: 127, timeMs: 5000 });
+  assert.equal(rig.snap().selected.id, 'drums');
+  rig.session.previousGroup();
+  rig.session.previousGroup();
+  rig.session.previousGroup();
+  assert.equal(rig.snap().selected.id, 'pad', 'it wraps round');
+  const states = rig.stageCalls('setGroupState').slice(-2).map((call) => call.args);
+  assert.deepEqual(states, [['bass', { selected: false }], ['pad', { selected: true }]]);
+});
+
+test('starting over: back to the first moment and the home step', () => {
+  const rig = makeRig();
+  rig.playRows([[10, 45], [10.5, 48]]);
+  assert.equal(rig.snap().selected.next, 2);
+  rig.session.startOver();
+  assert.equal(rig.snap().selected.next, 0);
+  assert.deepEqual(rig.stageCalls('place').map((call) => call.args), [['bass', 5]]);
+  rig.press(45, undefined);
+  const last = rig.stageCalls('step', 'bass').slice(-1)[0];
+  assert.equal(last.args[1].fromStep, 5);
+});

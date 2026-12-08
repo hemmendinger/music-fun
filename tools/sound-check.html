@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound check</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1115;
+    --panel: #181b21;
+    --line: #2b303a;
+    --text: #e9ebef;
+    --dim: #9ba4b3;
+    --accent: #7cc4ff;
+    --good: #6fdc8c;
+    --bad: #ff9a9a;
+    --warn: #ffd479;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; display: grid; gap: 16px; }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  header p { margin: 0; color: var(--dim); }
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 800px) { .columns { grid-template-columns: 1fr; } }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    min-width: 0;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  h2.sub { margin-top: 18px; }
+  ol, ul { margin: 0; padding-left: 1.3em; }
+  li { margin-bottom: 6px; }
+  .note { color: var(--dim); font-size: 0.9rem; margin: 10px 0 0; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button {
+    font: inherit;
+    color: var(--text);
+    background: #2a3140;
+    border: 1px solid #3a4354;
+    border-radius: 8px;
+    padding: 8px 16px;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { background: #343d50; }
+  button:disabled { opacity: 0.55; cursor: default; }
+  button.primary {
+    background: #1f6fb5;
+    border-color: #2b82cf;
+    font-weight: 600;
+    font-size: 1.05rem;
+    padding: 10px 22px;
+  }
+  button.primary:hover:not(:disabled) { background: #2a7fc8; }
+  #status {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border-left: 4px solid var(--accent);
+    background: #141a22;
+  }
+  #status.good { border-left-color: var(--good); }
+  #status.warn { border-left-color: var(--warn); }
+  #status.bad { border-left-color: var(--bad); }
+  #status p { margin: 0 0 6px; }
+  #status p:first-child { font-weight: 600; }
+  #status p:last-child { margin-bottom: 0; }
+  .meter {
+    height: 14px;
+    background: #10141b;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  #meterFill { height: 100%; width: 0%; background: var(--good); }
+  dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+  dl.facts dt { color: var(--dim); }
+  dl.facts dd { margin: 0; }
+  #lastKey { display: flex; align-items: baseline; gap: 24px; flex-wrap: wrap; }
+  #lastNote { font-size: 5rem; font-weight: 700; line-height: 1; min-width: 2.6ch; color: var(--good); }
+  #lastKey.empty #lastNote, #lastKey.released #lastNote { color: var(--dim); }
+  #lastDetail { font-size: 1.15rem; color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sound check</h1>
+    <p>Press a key on your MIDI keyboard and hear a tone. The point is to judge whether the sound feels immediate.</p>
+  </header>
+
+  <div class="columns">
+    <section aria-labelledby="h-steps">
+      <h2 id="h-steps">Before you start</h2>
+      <ol>
+        <li>Use wired speakers or headphones. Bluetooth adds a delay you will hear.</li>
+        <li>Turn your volume down first, then bring it up once you hear the tone.</li>
+        <li>Click Start. If Chrome asks about MIDI devices, choose Allow.</li>
+      </ol>
+      <h2 id="h-try" class="sub">Things to try</h2>
+      <ul aria-labelledby="h-try">
+        <li>Single notes: does the sound start the moment the key goes down?</li>
+        <li>Fast repeated notes on one key.</li>
+        <li>Soft and hard hits. Soft hits are kept audible on purpose, and harder ones are louder.</li>
+        <li>Several keys held together, then released one at a time.</li>
+        <li>Unplug the keyboard while holding a key. The sound should stop.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="h-play">
+      <h2 id="h-play">Play</h2>
+      <div class="actions">
+        <button id="start" class="primary" type="button">Start</button>
+        <button id="test" type="button" disabled>Test tone</button>
+        <button id="panic" type="button" disabled>Stop all sound (Esc)</button>
+      </div>
+      <div id="status" role="status" aria-live="polite"></div>
+
+      <h2 id="h-level" class="sub">Sound level</h2>
+      <div class="meter" role="img" aria-labelledby="h-level"><div id="meterFill"></div></div>
+
+      <h2 id="h-facts" class="sub">Details</h2>
+      <dl class="facts" aria-labelledby="h-facts">
+        <dt>MIDI device</dt><dd id="factDevice">not started</dd>
+        <dt>Sound engine</dt><dd id="factAudio">not started</dd>
+        <dt>Keys sounding</dt><dd id="factHeld">0</dd>
+        <dt>Browser's output delay</dt><dd id="factLatency">&ndash;</dd>
+        <dt>Keyboard to page</dt><dd id="factMidiDelay">&ndash;</dd>
+      </dl>
+      <p class="note">The output delay is the browser's own estimate, and it is only part of the delay between key and ear. Trust your ears first.</p>
+    </section>
+  </div>
+
+  <section aria-labelledby="h-last">
+    <h2 id="h-last">Last key</h2>
+    <div id="lastKey" class="empty">
+      <div id="lastNote">&ndash;</div>
+      <div id="lastDetail">No key pressed yet.</div>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+
+// ---------- Sound: one simple tone per key ----------
+
+const PEAK = 0.25;      // loudest a single key gets
+const FLOOR = 0.35;     // the softest hit plays at this fraction of PEAK, so it stays audible
+const ATTACK = 0.004;   // seconds from silence to full level
+const RELEASE = 0.025;  // fade-out time constant in seconds; silent after about 0.2 s
+const MAX_VOICES = 10;  // most keys sounding at once
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+function noteName(n) {
+  return NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 1);
+}
+
+function loudness(velocity) {
+  return PEAK * (FLOOR + (1 - FLOOR) * Math.pow(velocity / 127, 0.8));
+}
+
+// Builds the sound chain on any audio context, live or offline:
+// each key's oscillator -> its own level -> shared soft filter -> master -> output.
+// Every call takes a time on that context's clock.
+function makeSynth(context) {
+  const master = context.createGain();
+  master.gain.value = 0.6;  // ten keys at full strength still peak below clipping
+  const filter = context.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 2200;
+  filter.Q.value = 0.7;
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 1024;
+  filter.connect(master);
+  master.connect(context.destination);
+  master.connect(analyser);
+
+  return {
+    master,
+    analyser,
+    start(note, velocity, when) {
+      const osc = context.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 440 * Math.pow(2, (note - 69) / 12);
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0, when);
+      gain.gain.linearRampToValueAtTime(loudness(velocity), when + ATTACK);
+      osc.connect(gain);
+      gain.connect(filter);
+      osc.onended = () => {
+        osc.disconnect();
+        gain.disconnect();
+      };
+      osc.start(when);
+      return { osc, gain };
+    },
+    release(voice, when) {
+      const level = voice.gain.gain;
+      if (level.cancelAndHoldAtTime) level.cancelAndHoldAtTime(when);
+      else level.cancelScheduledValues(when);
+      level.setTargetAtTime(0, when, RELEASE);
+      voice.osc.stop(when + RELEASE * 12);
+    }
+  };
+}
+
+// ---------- Page state ----------
+
+const el = (id) => document.getElementById(id);
+const startButton = el('start');
+const testButton = el('test');
+const panicButton = el('panic');
+const statusBox = el('status');
+const meterFill = el('meterFill');
+const factDevice = el('factDevice');
+const factAudio = el('factAudio');
+const factHeld = el('factHeld');
+const factLatency = el('factLatency');
+const factMidiDelay = el('factMidiDelay');
+const lastKeyBox = el('lastKey');
+const lastNote = el('lastNote');
+const lastDetail = el('lastDetail');
+
+let audio = null;     // the live AudioContext, made inside the Start click
+let synth = null;
+let access = null;    // the MIDIAccess object once Chrome grants it
+let started = false;
+let midiProblem = ''; // why MIDI is unavailable, if it is
+let lastShownKey = '';
+
+const voices = new Map();      // sounding keys: 'inputId|channel|note' -> voice
+const attached = new Map();    // input id -> input we are listening to
+const openErrors = new Map();  // input id -> why it would not open
+const delays = [];             // recent keyboard-to-page delays in ms
+const meterData = new Float32Array(1024);
+
+const DENIED_HELP = [
+  'Chrome is blocking MIDI for this page.',
+  'Click the icon at the left of the address bar, open Site settings, set MIDI devices to Allow, then reload this page.',
+  'If this page is showing inside a preview pane, open it in a normal Chrome tab instead.'
+];
+
+function deviceName(input) {
+  return input && input.name ? input.name : 'Unknown device';
+}
+
+function setStatus(kind, lines) {
+  statusBox.className = kind;
+  statusBox.replaceChildren(...lines.map((text) => {
+    const p = document.createElement('p');
+    p.textContent = text;
+    return p;
+  }));
+}
+
+// ---------- Playing notes: every sounding key is owned here ----------
+
+function showLastKey(key, note, velocity, name, down) {
+  if (!down && key !== lastShownKey) return;
+  lastShownKey = key;
+  lastKeyBox.className = down ? 'down' : 'released';
+  lastNote.textContent = noteName(note);
+  lastDetail.textContent = down
+    ? 'strength ' + velocity + ' of 127 · held · ' + name
+    : 'released · ' + name;
+}
+
+function noteOn(key, note, velocity, name) {
+  if (!audio) return;
+  if (audio.state !== 'running') audio.resume();
+  const now = audio.currentTime;
+  const already = voices.get(key);
+  if (already) {
+    synth.release(already, now);
+    voices.delete(key);
+  }
+  if (voices.size >= MAX_VOICES) {
+    const oldest = voices.keys().next().value;
+    synth.release(voices.get(oldest), now);
+    voices.delete(oldest);
+  }
+  voices.set(key, synth.start(note, velocity, now));
+  showLastKey(key, note, velocity, name, true);
+  factHeld.textContent = String(voices.size);
+}
+
+function noteOff(key, note, name) {
+  const voice = voices.get(key);
+  if (!voice) return;
+  synth.release(voice, audio.currentTime);
+  voices.delete(key);
+  showLastKey(key, note, 0, name, false);
+  factHeld.textContent = String(voices.size);
+}
+
+// Stops every sounding key, or only those from one input.
+function releaseAll(inputId) {
+  if (!audio) return;
+  for (const [key, voice] of voices) {
+    if (inputId && !key.startsWith(inputId + '|')) continue;
+    synth.release(voice, audio.currentTime);
+    voices.delete(key);
+  }
+  factHeld.textContent = String(voices.size);
+}
+
+// ---------- Incoming MIDI ----------
+
+function handleMessage(event) {
+  const bytes = event.data;
+  if (!bytes || bytes.length < 2) return;
+  const type = bytes[0] & 0xF0;
+  if (type !== 0x90 && type !== 0x80) return;
+  const channel = (bytes[0] & 0x0F) + 1;
+  const note = bytes[1];
+  const velocity = bytes.length > 2 ? bytes[2] : 0;
+  const input = event.target;
+  const name = deviceName(input);
+  const key = (input && input.id ? input.id : name) + '|' + channel + '|' + note;
+
+  delays.push(Math.max(0, performance.now() - event.timeStamp));
+  if (delays.length > 100) delays.shift();
+
+  if (type === 0x90 && velocity > 0) noteOn(key, note, velocity, name);
+  else noteOff(key, note, name);
+}
+
+// ---------- Devices: one listener per input, across unplugging and replugging ----------
+
+function refreshInputs() {
+  if (!access) return;
+  const seen = new Set();
+  access.inputs.forEach((input) => {
+    seen.add(input.id);
+    if (input.state === 'connected') {
+      if (!attached.has(input.id)) {
+        attached.set(input.id, input);
+        openErrors.delete(input.id);
+        // Assigning (not adding) the handler means an input can never have two.
+        input.onmidimessage = handleMessage;
+        input.open().catch((err) => {
+          openErrors.set(input.id, err && err.message ? err.message : 'could not be opened');
+          updateListeningStatus();
+        });
+      }
+    } else if (attached.has(input.id)) {
+      input.onmidimessage = null;
+      attached.delete(input.id);
+      releaseAll(input.id);
+    }
+  });
+  for (const [id, input] of attached) {
+    if (seen.has(id)) continue;
+    input.onmidimessage = null;
+    attached.delete(id);
+    releaseAll(id);
+  }
+  updateListeningStatus();
+}
+
+function updateListeningStatus() {
+  if (!access) return;
+  const connected = [...attached.values()];
+  const failed = connected.filter((input) => openErrors.has(input.id));
+  if (!connected.length) {
+    setStatus('warn', [
+      'Sound is on, but no MIDI device is connected.',
+      'Plug in the keyboard. It will appear here by itself. Test tone works in the meantime.'
+    ]);
+  } else if (failed.length) {
+    setStatus('bad', [
+      deviceName(failed[0]) + ' is listed but could not be opened.',
+      'Another program may be holding it. Close other music software, then unplug the keyboard and plug it back in.'
+    ]);
+  } else {
+    setStatus('good', [
+      'Ready. Play ' + connected.map(deviceName).join(', ') + '.',
+      'Press Esc to stop all sound.'
+    ]);
+  }
+  updateFacts();
+}
+
+// ---------- Details and level meter ----------
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+function updateFacts() {
+  if (access) {
+    const names = [...attached.values()].map(deviceName);
+    factDevice.textContent = names.length ? names.join(', ') : 'none connected';
+  } else {
+    factDevice.textContent = midiProblem || (started ? 'waiting for Chrome' : 'not started');
+  }
+  if (audio) {
+    factAudio.textContent = audio.state === 'running'
+      ? 'running at ' + audio.sampleRate + ' Hz'
+      : audio.state + ' (click Start to resume)';
+    const seconds = (audio.baseLatency || 0) + (audio.outputLatency || 0);
+    factLatency.textContent = seconds > 0 ? 'about ' + Math.round(seconds * 1000) + ' ms' : 'not reported yet';
+    if (audio.state !== 'running') startButton.disabled = false;
+  }
+  if (delays.length) {
+    factMidiDelay.textContent = 'typical ' + median(delays).toFixed(1) + ' ms, worst ' +
+      Math.max(...delays).toFixed(1) + ' ms over the last ' + delays.length +
+      (delays.length === 1 ? ' message' : ' messages');
+  }
+}
+
+function drawMeter() {
+  if (synth) {
+    synth.analyser.getFloatTimeDomainData(meterData);
+    let sum = 0;
+    for (let i = 0; i < meterData.length; i++) sum += meterData[i] * meterData[i];
+    const rms = Math.sqrt(sum / meterData.length);
+    meterFill.style.width = Math.min(100, (rms / 0.12) * 100).toFixed(1) + '%';
+  }
+  requestAnimationFrame(drawMeter);
+}
+
+// ---------- Start ----------
+
+function explainFailure(err) {
+  const name = err && err.name ? err.name : '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    midiProblem = 'blocked by Chrome';
+    setStatus('bad', DENIED_HELP.concat('Sound is on, so Test tone still works.'));
+  } else if (name === 'NotSupportedError') {
+    midiProblem = 'not available on this computer';
+    setStatus('bad', ['This computer reports that MIDI is not available to the browser.']);
+  } else {
+    midiProblem = 'could not be reached';
+    const detail = err && err.message ? err.message : 'no details given';
+    setStatus('bad', ['Could not get MIDI access.', (name || 'Error') + ': ' + detail]);
+  }
+  updateFacts();
+}
+
+async function requestMidi() {
+  if (!navigator.requestMIDIAccess) {
+    midiProblem = 'this browser has no Web MIDI';
+    setStatus('bad', ['This browser has no Web MIDI.', 'Open this page in Chrome or Edge. Test tone still works here.']);
+    updateFacts();
+    return;
+  }
+  startButton.disabled = true;
+  midiProblem = '';
+  setStatus('info', ['Sound is on. Waiting for Chrome’s answer about MIDI devices…']);
+  try {
+    access = await navigator.requestMIDIAccess({ sysex: false });
+  } catch (err) {
+    startButton.disabled = false;
+    explainFailure(err);
+    return;
+  }
+  startButton.textContent = 'Running';
+  access.onstatechange = refreshInputs;
+  refreshInputs();
+}
+
+// Not async on purpose: the sound engine must be created inside the click
+// itself, before any waiting, or Chrome keeps it silent.
+function start() {
+  started = true;
+  if (!audio) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    audio = new AudioCtx({ latencyHint: 'interactive' });
+    synth = makeSynth(audio);
+    audio.onstatechange = updateFacts;
+    requestAnimationFrame(drawMeter);
+    setInterval(updateFacts, 500);
+  }
+  audio.resume();
+  testButton.disabled = false;
+  panicButton.disabled = false;
+  if (!access) requestMidi();
+  updateFacts();
+}
+
+function testTone() {
+  const key = 'test|1|60';
+  noteOn(key, 60, 90, 'Test tone');
+  setTimeout(() => noteOff(key, 60, 'Test tone'), 400);
+}
+
+// ---------- Set up ----------
+
+function init() {
+  startButton.addEventListener('click', start);
+  testButton.addEventListener('click', testTone);
+  panicButton.addEventListener('click', () => releaseAll());
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') releaseAll();
+  });
+
+  const lines = ['Click Start to turn on the sound and listen for your keyboard.'];
+  if (location.protocol === 'file:') {
+    lines.push('This page was opened as a file. Open http://127.0.0.1:8000/tools/sound-check.html instead, so that Chrome remembers your answer.');
+  }
+  setStatus('info', lines);
+
+  if (navigator.permissions && navigator.permissions.query) {
+    navigator.permissions.query({ name: 'midi' }).then((permission) => {
+      if (started) return;
+      if (permission.state === 'denied') {
+        setStatus('bad', DENIED_HELP.concat('You can still click Start and use Test tone.'));
+      }
+    }, () => {});
+  }
+}
+
+init();
+</script>
+</body>
+</html>

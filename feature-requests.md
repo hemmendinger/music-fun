@@ -29,3 +29,8 @@ already work this way: each is its own file in app/stage/figures, and a
 song names which one each group uses. Dances do not yet: each
 character's dance is built into its file, so a dance cannot be given to
 a different character.
+
+## Special effects on the steps
+
+When a dancer moves onto a different step of its lane, that step lights
+up. The first effect of this kind; more platform effects may follow.

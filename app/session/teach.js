@@ -22,6 +22,9 @@ export function teachParts(ctx) {
     cutPreview();
     // Hearing the part again is a new start: the last wrong key is forgotten.
     if (g.verdict && g.verdict.type === 'wrong') g.verdict = null;
+    // A part may open with a silence (a riff that waits most of a bar before
+    // its lead-in): the preview starts on its first note, not on the silence.
+    if (notes.length) from = Math.max(from, notes.reduce((low, note) => Math.min(low, note.at), Infinity));
     const stepSeconds = ctx.transport.stepSeconds;
     const start = ctx.now.audio + PREVIEW_LEAD;
     const slides = slideSources(notes, false);

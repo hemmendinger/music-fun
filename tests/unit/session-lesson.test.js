@@ -2,7 +2,7 @@
 // Previews and lessons.
 
 import { test, assert } from '../harness.js';
-import { makeRig, bassRows, near, ms } from './session-fakes.test.js';
+import { makeRig, tinySong, bassRows, near, ms } from './session-fakes.test.js';
 
 const rounded = (plays) => plays.map((p) => [p.note, Math.round(p.when * 1000) / 1000]);
 
@@ -143,4 +143,22 @@ test('a preview during a lesson plays the piece being taught', () => {
   rig.session.preview();
   assert.deepEqual(rounded(rig.plays('lead').slice(2)), [[64, 10.75], [62, 11.0]]);
   assert.equal(rig.snap().lesson.stage, 'play', 'it is just a reminder: the player keeps their turn');
+});
+
+test('a preview of a part that opens with a silence starts on its first note', () => {
+  const late = tinySong({
+    parts: {
+      bass: { a: { bars: 1, notes: [{ at: 0, note: 45 }] } },
+      // Two lead-in keys at the end of the bar, as a riff that waits for its bar has.
+      lead: { a: { bars: 2, notes: [{ at: 14, note: 52 }, { at: 15, note: 57 }, { at: 16, note: 62 }, { at: 18, note: 60 }] } }
+    }
+  });
+  const rig = makeRig({ songs: [late] });
+  rig.session.preview('lead');
+  // 0.15 s from now, not 14 steps (1.75 s) later.
+  assert.deepEqual(rounded(rig.plays('lead')), [[52, 10.15], [57, 10.275], [62, 10.4], [60, 10.65]]);
+  rig.runTo(10.3);
+  assert.equal(rig.snap().preview.moment, 1, 'the second key is the one sounding');
+  rig.runTo(10.9);
+  assert.equal(rig.snap().preview.playing, false, 'and it ends after its last note');
 });

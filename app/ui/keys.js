@@ -73,9 +73,11 @@ function digitOf(code) {
  *   started: () => boolean,
  *   drumsOn: () => boolean,
  *   drumGroup: () => string | null,
- *   toggleStageOnly: () => void
+ *   toggleStageOnly: () => void,
+ *   stop?: () => void
  * }} host
  *   drumsOn: the "Drums on the computer keys" option. drumGroup: the group the drum letters play.
+ *   stop: what Esc does; left out, Esc stops the session's sound.
  */
 export function createComputerKeys(host) {
   /** @type {Map<string, number>} drum letters down: code -> note */
@@ -122,7 +124,8 @@ export function createComputerKeys(host) {
     // Esc is the way out of anything, so it works everywhere.
     if (event.code === 'Escape') {
       if (event.repeat) return done();
-      host.run((s) => s.panic());
+      if (host.stop) host.stop();
+      else host.run((s) => s.panic());
       return done();
     }
     if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return false;

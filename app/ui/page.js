@@ -1,6 +1,7 @@
 // @ts-check
-// The whole page, built into one element: the top line, the stage, the chosen
-// group's part, the groups, the sections and clock, and the folded panels.
+// The whole page, built into one element: the top line, the stage (dancers or
+// kittens, chosen beside the top line), the chosen group's part, the groups,
+// the sections and clock, and the folded panels.
 // It knows nothing of audio or MIDI: app/main.js hands it a session and tells
 // it what happened. It draws from the session's snapshot on the next frame
 // after a change, so a key press never waits for the page.
@@ -20,6 +21,23 @@ import { createComputerKeys, KEY_LABELS } from './keys.js';
 /** @typedef {import('./words.js').Status} Status */
 
 const SONG_KEY = 'music-fun.song';
+const STAGE_KEY = 'music-fun.stage';
+
+/** The stages to choose from. The first is shown until another is chosen. */
+export const STAGES = [
+  { id: 'dancers', label: 'Dancers' },
+  { id: 'kittens', label: 'Kittens' }
+];
+
+/** The stage chosen on an earlier visit, or the first one. @param {Storage | null} storage */
+export function savedStage(storage) {
+  try {
+    const id = storage ? storage.getItem(STAGE_KEY) : null;
+    return STAGES.some((stage) => stage.id === id) ? /** @type {string} */ (id) : STAGES[0].id;
+  } catch (err) {
+    return STAGES[0].id;
+  }
+}
 
 /** The song chosen on an earlier visit, or null. @param {Storage | null} storage */
 export function savedSong(storage) {
@@ -45,7 +63,9 @@ export function saveSong(storage, id) {
  * @param {{
  *   storage?: Storage | null,
  *   clipboard?: { writeText(text: string): Promise<void> } | null,
- *   onStart?: () => void
+ *   onStart?: () => void,
+ *   onStage?: (id: string) => void,
+ *   onStop?: () => void
  * }} [options]
  */
 export function createPage(root, options = {}) {
@@ -58,6 +78,7 @@ export function createPage(root, options = {}) {
   let instruments = [];
   let started = false;
   let stageOnly = false;
+  let stageId = savedStage(storage);
   /** @type {Snapshot | null} */
   let last = null;
   /** @type {string | null | undefined} */
@@ -70,6 +91,11 @@ export function createPage(root, options = {}) {
     if (session) fn(session);
   };
   const snapshot = () => /** @type {Session} */ (session).snapshot();
+  /** Stop everything: the sound, and whatever else main.js wants let go. */
+  const stopAll = () => {
+    run((s) => s.panic());
+    if (options.onStop) options.onStop();
+  };
   const host = { run, keys: KEY_LABELS };
 
   // ---------- Top line ----------
@@ -85,21 +111,37 @@ export function createPage(root, options = {}) {
   const status = h('div', { className: 'status', id: 'status', attrs: { role: 'status', 'aria-live': 'polite' } }, [statusText, statusMore]);
   const help = h('div', { className: 'help', id: 'help', hidden: true });
   const startButton = h('button', { type: 'button', id: 'start', className: 'primary', text: 'Start', on: { click: () => options.onStart && options.onStart() } });
-  const stop = keyButton('Stop everything', KEY_LABELS.stop, () => run((s) => s.panic()), { id: 'stop', className: 'stop' });
+  const stop = keyButton('Stop everything', KEY_LABELS.stop, stopAll, { id: 'stop', className: 'stop' });
+  const stageSelect = h('select', { id: 'stageChoice', attrs: { 'aria-label': 'Stage' } },
+    STAGES.map((stage) => h('option', { value: stage.id, text: stage.label })));
+  stageSelect.value = stageId;
+  stageSelect.addEventListener('change', () => {
+    setStage(stageSelect.value);
+    // The computer keys are left alone while a chooser has them, so it lets go at once.
+    stageSelect.blur();
+  });
+  const stageChooser = h('label', { className: 'stage-chooser' }, [h('span', { text: 'Stage' }), stageSelect]);
+  // The status is only as wide as its words, so the stage chooser sits right beside it.
   const header = h('header', { className: 'top' }, [
-    h('h1', { text: 'music-fun' }), songChooser, status, startButton, stop.button
+    h('h1', { text: 'music-fun' }), songChooser, status, stageChooser, h('span', { className: 'top-space' }), startButton, stop.button
   ]);
 
   // ---------- Stage and the part ----------
   const canvas = h('canvas', {
     id: 'stage', width: 1280, height: 720,
+    hidden: stageId !== 'dancers',
     attrs: { role: 'img', 'aria-label': 'The stage: a lane of dancers for each group, in front of a wall of lamps' }
+  });
+  const kittenCanvas = h('canvas', {
+    id: 'kittenStage', width: 1280, height: 720,
+    hidden: stageId !== 'kittens',
+    attrs: { role: 'img', 'aria-label': 'The kitten stage: a kitten for each key, floating slowly; the kittens of held keys glow' }
   });
   const showControls = h('button', {
     type: 'button', className: 'show-controls', id: 'showControls',
     on: { click: () => setStageOnly(false) }
   }, [h('span', { text: 'Show controls' }), h('kbd', { text: KEY_LABELS.stageOnly })]);
-  const stageBox = h('div', { className: 'stage-box' }, [canvas, showControls]);
+  const stageBox = h('div', { className: 'stage-box' }, [canvas, kittenCanvas, showControls]);
   const part = createPartPanel(host);
 
   // ---------- The side ----------
@@ -141,7 +183,8 @@ export function createPage(root, options = {}) {
       }
       return drumGroup;
     },
-    toggleStageOnly: () => setStageOnly(!stageOnly)
+    toggleStageOnly: () => setStageOnly(!stageOnly),
+    stop: stopAll
   });
 
   // ---------- Drawing from the snapshot ----------
@@ -245,8 +288,26 @@ export function createPage(root, options = {}) {
     }
   }
 
+  /**
+   * Shows the dancers or the kittens. The choice is kept for the next visit.
+   * @param {string} id
+   */
+  function setStage(id) {
+    stageId = STAGES.some((stage) => stage.id === id) ? id : STAGES[0].id;
+    if (stageSelect.value !== stageId) stageSelect.value = stageId;
+    setHidden(canvas, stageId !== 'dancers');
+    setHidden(kittenCanvas, stageId !== 'kittens');
+    try {
+      if (storage) storage.setItem(STAGE_KEY, stageId);
+    } catch (err) {
+      // The choice is simply not kept.
+    }
+    if (options.onStage) options.onStage(stageId);
+  }
+
   return {
     canvas,
+    kittenCanvas,
     keys,
     details,
     setSession,
@@ -254,9 +315,12 @@ export function createPage(root, options = {}) {
     setStatus,
     setStartButton,
     setStageOnly,
+    setStage,
     render,
     isStageOnly: () => stageOnly,
+    /** 'dancers' or 'kittens'. */
+    stage: () => stageId,
     /** For tests and main.js. */
-    parts: { header, status, help, startButton, stopButton: stop.button, songSelect, songChooser, problems, groups, part, sections, options: optionsPanel, tuning, details: details }
+    parts: { header, status, help, startButton, stopButton: stop.button, songSelect, songChooser, stageSelect, problems, groups, part, sections, options: optionsPanel, tuning, details: details }
   };
 }

@@ -103,10 +103,13 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   min-height: 56px;
 }
 .top h1 { margin: 0; font-size: 1.2rem; white-space: nowrap; }
-.song-chooser { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+.song-chooser, .stage-chooser { display: flex; align-items: center; gap: 6px; color: var(--dim); }
 .song-chooser select { max-width: 16em; }
+.stage-chooser { white-space: nowrap; }
+.top-space { flex: 1; }
 .status {
-  flex: 1;
+  /* Only as wide as its words; in a narrow window it is the first to shrink. */
+  flex: 0 1 auto;
   min-width: 0;
   padding: 6px 12px;
   border-radius: 8px;
@@ -151,7 +154,8 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
 .side-column { flex: 1 1 var(--side-min); min-width: 0; display: grid; gap: 10px; }
 
 .stage-box { position: relative; }
-canvas#stage {
+.stage-box canvas[hidden] { display: none; }
+.stage-box canvas {
   display: block;
   width: 100%;
   height: auto;
@@ -325,7 +329,7 @@ dl.facts dd { margin: 0; }
   align-items: center;
   justify-content: center;
 }
-.stage-only canvas#stage { width: min(100vw, calc(100vh * 16 / 9)); border: 0; border-radius: 0; }
+.stage-only .stage-box canvas { width: min(100vw, calc(100vh * 16 / 9)); border: 0; border-radius: 0; }
 .stage-only .show-controls {
   display: inline-flex;
   position: fixed;

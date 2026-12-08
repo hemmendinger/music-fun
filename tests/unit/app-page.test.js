@@ -159,6 +159,71 @@ test('the whole page: Start, keys from a fake keyboard, the prompts, the repeat,
   }
 });
 
+test('the whole page: choosing Kittens shows the kitten stage, and held keys light their kittens', async () => {
+  const { frame, win, doc, errors } = await openPage();
+  try {
+    const $ = (selector) => /** @type {HTMLElement} */ (doc.querySelector(selector));
+    const status = () => $('#status .status-main').textContent;
+    const lit = () => win.musicFun.kittens.peek(win.performance.now()).filter((v) => v.glow > 0.5).map((v) => v.note);
+    const choice = /** @type {HTMLSelectElement} */ ($('#stageChoice'));
+
+    // The dancers are on show first; the chooser sits right beside the status.
+    assert.equal(choice.value, 'dancers');
+    assert.equal($('#stage').hidden, false);
+    assert.equal($('#kittenStage').hidden, true);
+    assert.equal($('#status').nextElementSibling, choice.parentElement);
+    assert.ok($('#status').getBoundingClientRect().right < choice.getBoundingClientRect().left, 'the status ends before the chooser');
+    assert.ok($('#status').getBoundingClientRect().width < 700, 'the status is only as wide as its words');
+
+    choice.value = 'kittens';
+    choice.dispatchEvent(new win.Event('change'));
+    assert.equal($('#stage').hidden, true);
+    assert.equal($('#kittenStage').hidden, false);
+    assert.ok($('#kittenStage').getBoundingClientRect().width > 300, 'the kitten stage takes the dancers\' place');
+    assert.equal(win.musicFun.kittens.peek(win.performance.now()).length, 32, 'a kitten for each key');
+
+    const fake = createFakeAccess();
+    const keyboard = fake.addInput('akm', 'AKM322');
+    Object.defineProperty(win.navigator, 'requestMIDIAccess', { configurable: true, value: () => Promise.resolve(fake.access) });
+    $('#start').click();
+    await until(() => status() === 'Ready. Play AKM322.', 'the ready status, got "' + status() + '"');
+
+    // F4 and G4 held: exactly their two kittens glow, for as long as they are held.
+    keyboard.send([0x90, 65, 90], win.performance.now());
+    keyboard.send([0x90, 67, 90], win.performance.now());
+    await until(() => lit().join() === '65,67', 'the F4 and G4 kittens to light, got ' + lit());
+    await wait(400);
+    assert.equal(lit().join(), '65,67', 'still lit while held');
+    win.musicFun.kittens.draw(win.performance.now());
+    shot('page-kitten-stage', /** @type {HTMLCanvasElement} */ ($('#kittenStage')));
+    keyboard.send([0x80, 65, 0], win.performance.now());
+    await until(() => lit().join() === '67', 'the F4 kitten to go out, got ' + lit());
+
+    // Esc stops everything, the kittens too.
+    doc.body.dispatchEvent(new win.KeyboardEvent('keydown', { code: 'Escape', bubbles: true, cancelable: true }));
+    await until(() => lit().length === 0, 'Esc to put the kittens out');
+    keyboard.send([0x80, 67, 0], win.performance.now());
+
+    // An unplugged keyboard cannot leave a kitten lit.
+    keyboard.send([0x90, 60, 90], win.performance.now());
+    await until(() => lit().join() === '60', 'the C4 kitten to light');
+    keyboard.disconnect();
+    await until(() => lit().length === 0, 'unplugging to put the kitten out');
+
+    // Back to the dancers.
+    choice.value = 'dancers';
+    choice.dispatchEvent(new win.Event('change'));
+    assert.equal($('#stage').hidden, false);
+    assert.equal($('#kittenStage').hidden, true);
+    assert.equal(JSON.stringify(win.musicFun.session().faults()), '[]', 'the session had no faults');
+    assert.deepEqual(errors, [], 'nothing went wrong on the page');
+  } finally {
+    // The choice is kept between visits; the other tests expect the dancers.
+    try { win.localStorage.removeItem('music-fun.stage'); } catch (err) { /* nothing was kept */ }
+    frame.remove();
+  }
+});
+
 test('the whole page: MIDI blocked by Chrome is explained, and sound still starts', async () => {
   const { frame, win, doc, errors } = await openPage();
   try {

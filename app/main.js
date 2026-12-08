@@ -10,6 +10,7 @@
 import { createSession } from './session.js';
 import { createEngine } from './sound/engine.js';
 import { createStage } from './stage/stage.js';
+import { createKittenStage } from './kittens/kittenStage.js';
 import { loadSongs } from './songs/index.js';
 import { createMidiInput } from './core/midi.js';
 import { resolveConfig, loadSavedOptions, OPTION_INFO } from './core/config.js';
@@ -44,10 +45,39 @@ root.replaceChildren();
 const page = createPage(root, {
   storage,
   clipboard: navigator.clipboard || null,
-  onStart: start
+  onStart: start,
+  onStage: showStage,
+  onStop: () => letGoOfKittens()
 });
 const stage = createStage(page.canvas);
-stage.start();
+// The second stage: a kitten for each key, lit while the key is held. It hears
+// the keyboard directly, so it shows only keys a person presses, never the
+// parts that play by themselves.
+const kittens = createKittenStage(page.kittenCanvas);
+let kittenKeys = { low: 41, high: 72 };
+/** @type {Map<string, number>} keys held on the keyboard: the key's own name -> its note */
+const kittenHolds = new Map();
+
+/**
+ * Only the stage on show is redrawn on every frame.
+ * @param {string} id  'dancers' or 'kittens'
+ */
+function showStage(id) {
+  if (id === 'kittens') {
+    stage.stop();
+    kittens.start();
+  } else {
+    kittens.stop();
+    stage.start();
+  }
+}
+
+function letGoOfKittens() {
+  kittenHolds.clear();
+  kittens.releaseAll(performance.now());
+}
+
+showStage(page.stage());
 
 /** @type {{ songs: Song[], problems: string[] }} */
 let loaded = { songs: [], problems: [] };
@@ -66,9 +96,15 @@ let ticks = 0;
 const midi = createMidiInput({
   onNote(note) {
     if (!session) return;
-    // The sound first; the delay figure after.
+    // The sound first; the kittens and the delay figure after.
     if (note.down) session.noteDown({ key: note.key, note: note.note, velocity: note.velocity, timeMs: note.timeMs });
     else session.noteUp({ key: note.key });
+    if (note.down) {
+      kittenHolds.set(note.key, note.note);
+      kittens.press(note.note, note.timeMs);
+    } else if (kittenHolds.delete(note.key)) {
+      kittens.release(note.note, note.timeMs);
+    }
     if (note.down) page.details.noteDelay(performance.now() - note.timeMs);
   },
   onControl(control) {
@@ -76,6 +112,12 @@ const midi = createMidiInput({
   },
   onInputGone(inputId) {
     if (session) session.inputGone(inputId);
+    // An unplugged keyboard sends no releases, so its kittens are put out here.
+    for (const [key, note] of [...kittenHolds]) {
+      if (!key.startsWith(inputId + '|')) continue;
+      kittenHolds.delete(key);
+      kittens.release(note, performance.now());
+    }
   },
   onDevices(devices) {
     const connected = devices.filter((device) => device.connected);
@@ -115,16 +157,24 @@ function makeSession(engine, audioTime) {
   }
   if (session) session.panic();
   session = next;
+  // One kitten for each key of the keyboard the options describe.
+  const keyboard = next.snapshot().options.keyboard;
+  if (keyboard && (keyboard.low !== kittenKeys.low || keyboard.high !== kittenKeys.high)) {
+    kittenKeys = { low: keyboard.low, high: keyboard.high };
+    kittenHolds.clear();
+    kittens.setKeys(kittenKeys);
+  }
   page.setSession(next, engine.instruments());
   return next;
 }
 
 function tick() {
   if (session) session.tick();
-  // Out of sight the screen is not redrawn, so the stage is brought up to date
-  // here a few times a second: the dancers are in place when the page is seen again.
+  // Out of sight the screen is not redrawn, so the dancers are brought up to
+  // date here a few times a second: they are in place when the page is seen
+  // again, or when the stage is switched back from the kittens.
   ticks++;
-  if (document.hidden && ticks % 10 === 0) stage.draw(performance.now());
+  if ((document.hidden || page.stage() !== 'dancers') && ticks % 10 === 0) stage.draw(performance.now());
 }
 
 // ---------- Start ----------
@@ -250,4 +300,4 @@ loadSongs().then((result) => {
 });
 
 // For looking around from the browser's console; nothing on the page uses it.
-/** @type {any} */ (window).musicFun = { session: () => session, stage, page, audio: () => audio };
+/** @type {any} */ (window).musicFun = { session: () => session, stage, kittens, page, audio: () => audio };

@@ -83,6 +83,62 @@ test('computer keys: Preview, Repeat, Start over, Stage only and Esc', () => {
   assert.equal(rig.group('bass').repeating, false);
 });
 
+test('computer keys: Esc runs the page\'s own stop when it is given one', () => {
+  const rig = makeRig();
+  let stops = 0;
+  const keys = createComputerKeys({
+    run: (fn) => fn(rig.session),
+    started: () => true,
+    drumsOn: () => false,
+    drumGroup: () => null,
+    toggleStageOnly: () => {},
+    stop: () => stops++
+  });
+  assert.equal(keys.keyDown(key('Escape')), true);
+  assert.equal(stops, 1);
+  assert.equal(keys.keyDown(key('Escape', { repeat: true })), true);
+  assert.equal(stops, 1, 'a held Esc stops only once');
+});
+
+test('the page in a container: the stage chooser sits beside the status and swaps the two stages', () => {
+  const root = document.createElement('div');
+  /** @type {string[]} */
+  const shown = [];
+  let stops = 0;
+  const kept = new Map();
+  const storage = /** @type {any} */ ({ getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)) });
+  const page = createPage(root, { storage, onStage: (id) => shown.push(id), onStop: () => stops++ });
+  const select = page.parts.stageSelect;
+  assert.deepEqual([...select.options].map((o) => [o.value, o.textContent]), [['dancers', 'Dancers'], ['kittens', 'Kittens']]);
+  assert.equal(page.parts.status.nextElementSibling, select.parentElement, 'the chooser comes right after the status');
+  assert.equal(page.stage(), 'dancers');
+  assert.equal(page.canvas.hidden, false);
+  assert.equal(page.kittenCanvas.hidden, true);
+
+  select.value = 'kittens';
+  select.dispatchEvent(new Event('change'));
+  assert.equal(page.stage(), 'kittens');
+  assert.equal(page.canvas.hidden, true);
+  assert.equal(page.kittenCanvas.hidden, false);
+  assert.deepEqual(shown, ['kittens']);
+  assert.equal(kept.get('music-fun.stage'), 'kittens', 'the choice is kept');
+
+  // The next visit opens on the kittens.
+  const again = createPage(document.createElement('div'), { storage });
+  assert.equal(again.stage(), 'kittens');
+  assert.equal(again.parts.stageSelect.value, 'kittens');
+  assert.equal(again.kittenCanvas.hidden, false);
+  assert.equal(again.canvas.hidden, true);
+
+  page.setStage('nonsense');
+  assert.equal(page.stage(), 'dancers', 'an unknown stage falls back to the dancers');
+  assert.equal(select.value, 'dancers');
+
+  page.parts.stopButton.disabled = false;
+  page.parts.stopButton.click();
+  assert.equal(stops, 1, 'Stop everything also tells main.js');
+});
+
 test('computer keys: nothing fires from a form control, with Ctrl, Alt or the Windows key, or on key repeat', () => {
   const { rig, keys } = keysRig({ options: { qwertyDrums: true } });
   for (const tag of ['input', 'select', 'textarea']) {

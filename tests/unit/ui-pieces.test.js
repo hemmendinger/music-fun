@@ -114,7 +114,7 @@ test('the keyboard picture: F2 to C5, black keys, C names, a dot on C4, and only
   const kb = createKeyboard({ low: 41, high: 72 });
   assert.equal(kb.element.querySelectorAll('.key').length, 32);
   assert.equal(kb.element.querySelectorAll('.key.black').length, 13);
-  assert.deepEqual([...kb.element.querySelectorAll('text')].map((t) => t.textContent), ['C3', 'C4', 'C5']);
+  assert.deepEqual([...kb.element.querySelectorAll('text.c-name')].map((t) => t.textContent), ['C3', 'C4', 'C5']);
   assert.equal(kb.element.querySelectorAll('.middle-c').length, 1);
   assert.ok(kb.keyOf(41)?.classList.contains('white') && kb.keyOf(42)?.classList.contains('black'));
   assert.equal(kb.keyOf(40), undefined);
@@ -124,6 +124,31 @@ test('the keyboard picture: F2 to C5, black keys, C names, a dot on C4, and only
   kb.update({ wanted: [60], held: [], wrong: { note: 50, timeMs: 1 } });
   assert.ok(!kb.keyOf(57)?.classList.contains('lit') && !kb.keyOf(57)?.classList.contains('held'));
   assert.ok(kb.keyOf(60)?.classList.contains('lit'));
+});
+
+test('the keyboard picture can name every key, and the option switches the names on and off', () => {
+  const kb = createKeyboard({ low: 41, high: 72 });
+  const whites = [...kb.element.querySelectorAll('text.other-name:not(.on-black)')].map((t) => t.textContent);
+  assert.deepEqual(whites, ['F2', 'G2', 'A2', 'B2', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4']);
+  const blacks = [...kb.element.querySelectorAll('text.on-black')].map((t) => t.textContent);
+  assert.deepEqual(blacks, ['F#', 'G#', 'A#', 'C#', 'D#', 'F#', 'G#', 'A#', 'C#', 'D#', 'F#', 'G#', 'A#']);
+  assert.ok(!kb.element.classList.contains('named'), 'names are off until asked for');
+  kb.update({ wanted: [], held: [], wrong: null, names: true });
+  assert.ok(kb.element.classList.contains('named'));
+  kb.update({ wanted: [], held: [], wrong: null });
+  assert.ok(kb.element.classList.contains('named'), 'left out, nothing changes');
+  kb.update({ wanted: [], held: [], wrong: null, names: false });
+  assert.ok(!kb.element.classList.contains('named'));
+
+  // On the page the names follow the option, which is on to begin with.
+  const { rig, panel, update } = partRig();
+  assert.ok(panel.parts.keyboardOf().element.classList.contains('named'));
+  rig.session.setOption('keyNames', false);
+  update();
+  assert.ok(!panel.parts.keyboardOf().element.classList.contains('named'));
+  rig.session.setOption('keyNames', true);
+  update();
+  assert.ok(panel.parts.keyboardOf().element.classList.contains('named'));
 });
 
 test('the keyboard picture lights the keys to press next, and not with the hints off', () => {

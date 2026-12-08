@@ -1,23 +1,26 @@
 // @ts-check
 // A picture of the keyboard: white and black keys from the lowest to the
-// highest of options.keyboard, the C keys named, a dot on C4. It lights the
-// keys to press next, shows the keys held down and flashes a wrong key. It
-// only shows: clicking it plays nothing.
+// highest of options.keyboard, with a dot on C4. Every key can carry its name;
+// with names switched off only the C keys do. It lights the keys to press
+// next, shows the keys held down and flashes a wrong key. It only shows:
+// clicking it plays nothing.
 
 import { svg, setClass, setAttr } from './dom.js';
 import { noteName, isBlackKey, pitchClass } from '../core/notes.js';
 
-const WHITE_W = 20;
+// Keys are drawn wide and flat, so a name fits on each one without the picture growing tall.
+const WHITE_W = 28;
 const WHITE_H = 52;
-const BLACK_W = 12;
+const BLACK_W = 17;
 const BLACK_H = 32;
 const FLASH_MS = 350;
 
 /**
  * @typedef {object} KeyboardView
  * @property {SVGElement} element
- * @property {(state: { wanted: number[], held: number[], wrong: { note: number, timeMs: number } | null }) => void} update
+ * @property {(state: { wanted: number[], held: number[], wrong: { note: number, timeMs: number } | null, names?: boolean }) => void} update
  *   wanted: keys to light (empty when hints are off). wrong: the latest wrong key, flashed once per timeMs.
+ *   names: true writes every key's name on it; false names only the C keys. Left out, nothing changes.
  * @property {(note: number) => SVGElement | undefined} keyOf  For tests.
  * @property {string} range  "41-72".
  */
@@ -55,17 +58,21 @@ export function createKeyboard(range) {
       rect.dataset.note = String(n);
       keys.set(n, rect);
       blackLayer.append(rect);
+      // A black key is too narrow for its octave number; the white keys beside it carry theirs.
+      const label = svg('text', { class: 'other-name on-black', x: left, y: BLACK_H - 4, 'text-anchor': 'middle' });
+      label.textContent = noteName(n).replace(/-?\d+$/, '');
+      labelLayer.append(label);
     } else {
       const x = /** @type {number} */ (whiteX.get(n));
       const rect = svg('rect', { class: 'key white', x: x + 0.5, y: 1, width: WHITE_W - 1, height: WHITE_H, rx: 3 });
       rect.dataset.note = String(n);
       keys.set(n, rect);
       whiteLayer.append(rect);
-      if (pitchClass(n) === 0) {
-        const label = svg('text', { x: x + WHITE_W / 2, y: WHITE_H - 6, 'text-anchor': 'middle' });
-        label.textContent = noteName(n);
-        labelLayer.append(label);
-      }
+      const label = svg('text', {
+        class: pitchClass(n) === 0 ? 'c-name' : 'other-name', x: x + WHITE_W / 2, y: WHITE_H - 6, 'text-anchor': 'middle'
+      });
+      label.textContent = noteName(n);
+      labelLayer.append(label);
       if (n === 60) labelLayer.append(svg('circle', { class: 'middle-c', cx: x + WHITE_W / 2, cy: WHITE_H - 20, r: 2.6 }));
     }
   }
@@ -88,7 +95,8 @@ export function createKeyboard(range) {
     return next;
   }
 
-  function update({ wanted, held, wrong }) {
+  function update({ wanted, held, wrong, names }) {
+    if (names !== undefined) setClass(root, 'named', !!names);
     lit = mark(lit, wanted || [], 'lit');
     down = mark(down, held || [], 'held');
     if (wrong && wrong.timeMs !== lastWrongAt) {

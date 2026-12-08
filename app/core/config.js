@@ -13,6 +13,7 @@ export const DEFAULTS = Object.freeze({
   wrongNote: 'random',
   celebrate: 'cheer',
   hints: true,
+  keyNames: true,
   camera: 'wide',
   qwertyDrums: false,
   anyOctave: false,
@@ -94,6 +95,11 @@ export const OPTION_INFO = {
   hints: {
     label: 'Show the next keys',
     help: 'Lights up the keys to press next on the keyboard on screen.',
+    kind: 'onOff'
+  },
+  keyNames: {
+    label: 'Name every key',
+    help: 'Writes the name of each key on the picture of the keyboard. Switched off, only the C keys are named.',
     kind: 'onOff'
   },
   camera: {

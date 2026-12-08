@@ -224,7 +224,11 @@ svg.keyboard { display: block; height: 80px; width: 100%; max-width: 760px; }
 .key.black.lit { fill: #2b82cf; }
 .key.lit.held { fill: var(--good); }
 .key.wrong, .key.black.wrong { fill: var(--bad); }
-.labels text { font: 600 8px system-ui, sans-serif; fill: #4a5160; pointer-events: none; }
+.labels text { font: 600 9.5px system-ui, sans-serif; fill: #4a5160; pointer-events: none; }
+/* Every key's name, when that option is on; otherwise only the C keys are named. */
+.labels .other-name { display: none; }
+.keyboard.named .labels .other-name { display: inline; }
+.labels .on-black { font-size: 7px; fill: #c9d1e0; }
 .labels .middle-c { fill: #f2a03d; }
 
 /* ---------- Groups ---------- */

@@ -19,7 +19,7 @@ function fakeStorage(start = {}) {
 test('the defaults are as agreed', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(DEFAULTS)), {
     movementRule: 'pitch', loopRule: 'finishToggles', loopEntry: 'nextBar', wrongNote: 'random',
-    celebrate: 'cheer', hints: true, camera: 'wide', qwertyDrums: false, anyOctave: false,
+    celebrate: 'cheer', hints: true, keyNames: true, camera: 'wide', qwertyDrums: false, anyOctave: false,
     mergeMs: 30, quickMs: 150, wrongGraceMs: 30, keyboard: { low: 41, high: 72 }, selectorControllers: [105, 106, 107]
   });
 });

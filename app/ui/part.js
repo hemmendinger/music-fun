@@ -134,6 +134,7 @@ export function createPartPanel(host) {
 
     kb.update({
       wanted: sel && snap.options.hints !== false && next >= 0 ? sel.wanted : [],
+      names: snap.options.keyNames !== false,
       held: sel ? sel.held : [],
       wrong: verdict && verdict.type === 'wrong' ? verdict : null
     });

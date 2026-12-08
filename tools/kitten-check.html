@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitten stage check</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1115;
+    --panel: #181b21;
+    --line: #2b303a;
+    --text: #e9ebef;
+    --dim: #9ba4b3;
+    --accent: #7cc4ff;
+    --good: #6fdc8c;
+    --bad: #ff9a9a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1280px; margin: 0 auto; padding: 24px; display: grid; gap: 16px; }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  header p { margin: 0; color: var(--dim); }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    min-width: 0;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .note { color: var(--dim); font-size: 0.9rem; margin: 10px 0 0; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  button {
+    font: inherit;
+    color: var(--text);
+    background: #2a3140;
+    border: 1px solid #3a4354;
+    border-radius: 8px;
+    padding: 6px 14px;
+    cursor: pointer;
+  }
+  button:hover { background: #343d50; }
+  button[aria-pressed="true"] { background: #1f6fb5; border-color: #2b82cf; }
+  button[hidden] { display: none; }
+  canvas#stage {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    background: #0f1115;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  #status { margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; border-left: 4px solid var(--accent); background: #141a22; }
+  #status.good { border-left-color: var(--good); }
+  #status.bad { border-left-color: var(--bad); }
+  /* The keyboard picture, as in the app, but here its keys can be clicked. */
+  .keyboard-slot { display: flex; justify-content: center; }
+  svg.keyboard { display: block; height: 96px; width: 100%; max-width: 900px; touch-action: none; user-select: none; }
+  .key { stroke: #2b303a; stroke-width: 1; cursor: pointer; }
+  .key.white { fill: #e9ebef; }
+  .key.black { fill: #1b1f27; }
+  .key.white.held { fill: #b9f0c8; }
+  .key.black.held { fill: #3c7a4e; }
+  .labels text { font: 600 9.5px system-ui, sans-serif; fill: #4a5160; pointer-events: none; }
+  .labels .other-name { display: none; }
+  .keyboard.named .labels .other-name { display: inline; }
+  .labels .on-black { font-size: 7px; fill: #c9d1e0; }
+  .labels .middle-c { fill: #f2a03d; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Kitten stage check</h1>
+    <p>One kitten for each of the keyboard's 32 keys. Hold a key and its kitten glows and its tail jolts out. There is no sound here.</p>
+  </header>
+
+  <section aria-labelledby="h-stage">
+    <h2 id="h-stage">Stage</h2>
+    <canvas id="stage" width="1280" height="720" role="img" aria-label="The kitten stage: 32 kittens of many colours floating slowly; the kittens of held keys glow"></canvas>
+    <div id="status" role="status" aria-live="polite">Looking for your keyboard…</div>
+    <div class="actions">
+      <button id="connect" type="button" hidden>Look for the keyboard again</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-keys">
+    <h2 id="h-keys">Keys</h2>
+    <div class="keyboard-slot" id="keyboardSlot"></div>
+    <p class="note" id="held">No key is held.</p>
+    <div class="actions">
+      <button id="pair" type="button" aria-pressed="false">Hold F4 and G4</button>
+    </div>
+    <p class="note">Without the keyboard, press and hold a key in the picture with the mouse. The names are only here: the kittens on the stage carry none.</p>
+  </section>
+</main>
+
+<script type="module">
+// @ts-check
+import { createKittenStage } from '../app/kittens/kittenStage.js';
+import { createKeyboard } from '../app/ui/keyboard.js';
+import { createMidiInput } from '../app/core/midi.js';
+import { noteName } from '../app/core/notes.js';
+
+const RANGE = { low: 41, high: 72 };   // F2 to C5, the AKM322 at its usual octave
+const PAIR = [65, 67];                 // F4 and G4
+
+const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('stage'));
+const status = /** @type {HTMLElement} */ (document.getElementById('status'));
+const heldLine = /** @type {HTMLElement} */ (document.getElementById('held'));
+const connect = /** @type {HTMLButtonElement} */ (document.getElementById('connect'));
+const pairButton = /** @type {HTMLButtonElement} */ (document.getElementById('pair'));
+
+const stage = createKittenStage(canvas);
+stage.setKeys(RANGE);
+const keyboard = createKeyboard(RANGE);
+/** @type {HTMLElement} */ (document.getElementById('keyboardSlot')).append(keyboard.element);
+keyboard.update({ wanted: [], held: [], wrong: null, names: true });
+
+/** Who is holding each key: 'midi', 'mouse' or 'pair'. A key is let go when nobody holds it. */
+/** @type {Map<number, Set<string>>} */
+const holders = new Map();
+
+function showHeld() {
+  const notes = [...holders.keys()].sort((a, b) => a - b);
+  keyboard.update({ wanted: [], held: notes, wrong: null });
+  heldLine.textContent = notes.length ? 'Held: ' + notes.map(noteName).join(', ') + '.' : 'No key is held.';
+}
+
+function press(note, who, timeMs = performance.now()) {
+  let set = holders.get(note);
+  if (!set) holders.set(note, (set = new Set()));
+  const fresh = !set.size || who === 'midi';
+  set.add(who);
+  if (fresh) stage.press(note, timeMs);
+  showHeld();
+}
+
+function release(note, who, timeMs = performance.now()) {
+  const set = holders.get(note);
+  if (!set || !set.delete(who)) return;
+  if (!set.size) {
+    holders.delete(note);
+    stage.release(note, timeMs);
+  }
+  showHeld();
+}
+
+function releaseAllOf(who) {
+  for (const note of [...holders.keys()]) release(note, who);
+}
+
+// ---------- The mouse on the keyboard picture ----------
+
+/** @type {number | null} */
+let mouseNote = null;
+
+function noteUnder(event) {
+  const target = /** @type {HTMLElement} */ (event.target);
+  const text = target && target.dataset ? target.dataset.note : undefined;
+  return text === undefined ? null : Number(text);
+}
+
+keyboard.element.addEventListener('pointerdown', (event) => {
+  const note = noteUnder(event);
+  if (note === null) return;
+  event.preventDefault();
+  mouseNote = note;
+  press(note, 'mouse');
+});
+// Sliding along the keys with the button down moves from kitten to kitten.
+keyboard.element.addEventListener('pointermove', (event) => {
+  if (mouseNote === null) return;
+  const note = noteUnder(event);
+  if (note === null || note === mouseNote) return;
+  release(mouseNote, 'mouse');
+  mouseNote = note;
+  press(note, 'mouse');
+});
+for (const name of ['pointerup', 'pointercancel', 'blur']) {
+  window.addEventListener(name, () => {
+    if (mouseNote === null) return;
+    release(mouseNote, 'mouse');
+    mouseNote = null;
+  });
+}
+
+pairButton.addEventListener('click', () => {
+  const on = pairButton.getAttribute('aria-pressed') !== 'true';
+  pairButton.setAttribute('aria-pressed', String(on));
+  for (const note of PAIR) (on ? press : release)(note, 'pair');
+});
+
+// ---------- The real keyboard ----------
+
+function say(tone, text) {
+  status.className = tone;
+  status.textContent = text;
+}
+
+const midi = createMidiInput({
+  onNote(note) {
+    if (note.down) press(note.note, 'midi', note.timeMs);
+    else release(note.note, 'midi', note.timeMs);
+  },
+  onInputGone() {
+    releaseAllOf('midi');
+  },
+  onDevices(devices) {
+    const names = devices.filter((d) => d.connected && !d.error).map((d) => d.name);
+    if (names.length) say('good', 'Keyboard connected: ' + names.join(', ') + '. Hold a key and watch for its kitten.');
+    else say('', 'No keyboard is connected. Plug it in, or hold a key in the picture below with the mouse.');
+  }
+});
+
+function findKeyboard() {
+  const nav = /** @type {any} */ (navigator);
+  connect.hidden = true;
+  if (typeof nav.requestMIDIAccess !== 'function') {
+    say('bad', 'This browser cannot hear a keyboard. Open this page in Chrome or Edge, or hold a key in the picture below with the mouse.');
+    return;
+  }
+  say('', 'Looking for your keyboard… If Chrome asks about MIDI devices, choose Allow.');
+  let asked;
+  try {
+    asked = Promise.resolve(nav.requestMIDIAccess({ sysex: false }));
+  } catch (err) {
+    asked = Promise.reject(err);
+  }
+  asked.then((access) => {
+    midi.useAccess(access);
+    if (!midi.devices().some((d) => d.connected)) {
+      say('', 'No keyboard is connected. Plug it in, or hold a key in the picture below with the mouse.');
+    }
+  }, () => {
+    say('bad', 'Chrome did not let this page hear the keyboard. You can still hold a key in the picture below with the mouse.');
+    connect.hidden = false;
+  });
+}
+
+connect.addEventListener('click', findKeyboard);
+
+stage.start();
+findKeyboard();
+
+// For checking the page from the console.
+/** @type {any} */ (window).kittenCheck = { stage, press, release, holders, midi };
+</script>
+</body>
+</html>

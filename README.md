@@ -21,6 +21,7 @@ Use wired speakers or headphones: Bluetooth adds a delay you will hear.
 ## Other pages
 
 - `/tools/stage-check.html`: the stage and the dancers, with buttons instead of a keyboard.
+- `/tools/kitten-check.html`: the kitten stage, a kitten for each key that glows while its key is held. No sound.
 - `/tools/midi-check.html`: shows what your keyboard sends.
 - `/tools/sound-palette.html`, `/tools/sound-check.html`, `/tools/dancer-check.html`: the first small demos.
 - `/tests/`: runs the tests in the browser.

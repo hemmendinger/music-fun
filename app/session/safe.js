@@ -6,7 +6,7 @@
 /** @typedef {import('../types.js').StepLimits} StepLimits */
 
 export const ENGINE_METHODS = ['noteOn', 'noteOff', 'play', 'cut', 'allOff', 'setSweep', 'setTempo', 'instruments'];
-export const STAGE_METHODS = ['setGroups', 'limits', 'step', 'place', 'react', 'routine', 'setGroupState', 'beat', 'setCamera', 'setFinale'];
+export const STAGE_METHODS = ['setGroups', 'limits', 'step', 'place', 'react', 'routine', 'setGroupState', 'beat', 'setCamera', 'setFinale', 'autoNote', 'autoCut'];
 
 /**
  * The same methods, each one caught: a method that throws or is missing gives undefined.

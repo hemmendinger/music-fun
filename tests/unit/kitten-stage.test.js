@@ -161,10 +161,72 @@ test('a key from outside the keyboard lights the kitten with the same note name'
   assert.ok(byNote(stage.peek(T0 + 3000), F4).glow < 0.01, 'out once both are let go');
 });
 
+test('a note the page plays by itself lights its kitten for as long as it sounds', () => {
+  const { stage } = makeStage();
+  stage.peek(T0);
+  stage.autoNote('repeat', 'bass', F4, T0 + 1000, 400);
+  const glow = (ms) => byNote(stage.peek(T0 + ms), F4).glow;
+  assert.equal(glow(900), 0, 'not before it begins');
+  assert.ok(glow(1300) > 0.99, 'lit while it sounds: ' + glow(1300));
+  assert.ok(byNote(stage.peek(T0 + 1300), F4).tail > 0.9, 'and its tail is out');
+  assert.ok(glow(2600) < 0.01, 'out after it ends: ' + glow(2600));
+  assert.ok(stage.peek(T0 + 1300).every((v) => v.note === F4 || v.glow === 0), 'no other kitten lit');
+});
+
+test('a whole preview handed over at once lights each kitten at its own time', () => {
+  const { stage } = makeStage();
+  stage.peek(T0);
+  // Notes many seconds ahead keep their times.
+  [60, 62, 64, 65].forEach((note, i) => stage.autoNote('preview', 'lead', note, T0 + 5000 + i * 3000, 1000));
+  const lit = (ms) => stage.peek(T0 + ms).filter((v) => v.glow > 0.5).map((v) => v.note);
+  assert.deepEqual(lit(4000), []);
+  assert.deepEqual(lit(5500), [60]);
+  assert.deepEqual(lit(8500), [62]);
+  assert.deepEqual(lit(14500), [65]);
+  assert.deepEqual(lit(17000), []);
+});
+
+test('a held key and a played note on the same kitten: it stays lit until both are over', () => {
+  const { stage } = makeStage();
+  stage.peek(T0);
+  stage.press(F4, T0);
+  stage.autoNote('repeat', 'bass', F4, T0 + 100, 300);
+  stage.autoNote('repeat', 'bass', F4, T0 + 200, 2000);
+  assert.ok(byNote(stage.peek(T0 + 1000), F4).glow > 0.99, 'lit by all three');
+  stage.release(F4, T0 + 1000);
+  assert.ok(byNote(stage.peek(T0 + 2000), F4).glow > 0.99, 'the longer played note still lights it');
+  assert.ok(byNote(stage.peek(T0 + 3500), F4).glow < 0.01, 'out when that ends too');
+});
+
+test('cut notes: those still to come never light, and those sounding stop only when asked', () => {
+  const { stage } = makeStage();
+  stage.peek(T0);
+  stage.autoNote('repeat', 'bass', 60, T0 + 100, 2000);     // sounding at the cut
+  stage.autoNote('repeat', 'bass', 62, T0 + 1500, 500);     // still to come
+  stage.autoNote('repeat', 'lead', 64, T0 + 1500, 500);     // another group
+  stage.autoNote('preview', 'bass', 65, T0 + 1500, 500);    // another kind
+  stage.press(67, T0 + 100);                                // a held key is nobody's to cut
+  stage.peek(T0 + 1000);
+  stage.autoCut('repeat', 'bass', T0 + 1000, false);
+  const lit = (ms) => stage.peek(T0 + ms).filter((v) => v.glow > 0.5).map((v) => v.note);
+  assert.deepEqual(lit(1700), [60, 64, 65, 67], 'the bass note still to come is gone; the sounding one rings on');
+  assert.deepEqual(lit(3000), [67]);
+
+  stage.autoNote('preview', 'bass', 60, T0 + 3000, 5000);
+  stage.autoNote('repeat', 'lead', 62, T0 + 3000, 5000);
+  stage.peek(T0 + 4000);
+  stage.autoCut('preview', null, T0 + 4000, true);
+  assert.deepEqual(lit(5000), [62, 67], 'the sounding preview note went out at the cut');
+  stage.autoCut(null, null, T0 + 5000, true);
+  assert.deepEqual(lit(6000), [67], 'cutting everything leaves only the held key');
+});
+
 test('letting go of everything puts every kitten out', () => {
   const { stage } = makeStage();
   stage.peek(T0);
   for (let note = 41; note <= 72; note++) stage.press(note, T0);
+  stage.autoNote('repeat', 'bass', F4, T0, 60000);
+  stage.autoNote('repeat', 'bass', G4, T0 + 1000, 60000);
   assert.ok(stage.peek(T0 + 500).every((v) => v.glow > 0.99), 'all lit');
   stage.releaseAll(T0 + 500);
   const views = stage.peek(T0 + 2500);

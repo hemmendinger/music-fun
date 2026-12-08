@@ -128,6 +128,8 @@ export function fakeStage() {
     setGroupState: record('setGroupState'),
     beat: record('beat'),
     setCamera: record('setCamera'),
+    autoNote: record('autoNote'),
+    autoCut: record('autoCut'),
     setFinale: (on, timeMs) => {
       finale = on;
       calls.push({ name: 'setFinale', args: [on, timeMs] });

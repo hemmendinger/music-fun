@@ -4,6 +4,9 @@
 // a key is held its kitten glows, and its tail jolts out the moment the key
 // goes down. The kittens carry no names: you find yours by pressing your key.
 //
+// A note the page plays by itself (a repeat, a preview) lights its kitten for
+// as long as it sounds, just as a held key does.
+//
 // draw(nowMs) is the only function that draws. The drifting is worked out in
 // small fixed steps from a fixed starting number, so the same calls at the
 // same times always give the same picture.
@@ -17,7 +20,8 @@ import { makeLooks, seededRandom, shuffle } from './looks.js';
 const BG = '#0f1115';
 const STEP_MS = 1000 / 120;      // the drifting moves on in steps this long
 const MAX_CATCH_UP_MS = 60000;   // after a longer gap (a hidden tab) the kittens carry on from where they were
-const MAX_LEAD_MS = 2000;        // calls dated further ahead than this are brought forward
+const MAX_LEAD_MS = 2000;        // key presses dated further ahead than this are brought forward
+const MAX_PLAY_LEAD_MS = 600000; // a preview is handed over whole, so its notes may lie minutes ahead
 const SLOWEST = 9;               // stage units a second
 const FASTEST = 24;
 const BOUNCE = 0.9;              // how much speed a bump keeps
@@ -39,7 +43,7 @@ const TAIL_BACK_MS = 260;
  * @property {number} turn        How fast its direction is wandering, radians a second.
  * @property {number} spin        Degrees a second, for a kitten on its back.
  * @property {number} lean        Degrees, where its tilt starts.
- * @property {Set<number>} holds  The keys now held that light it.
+ * @property {Set<number | string>} holds  What lights it now: held keys (their notes) and notes the page is playing.
  * @property {{ on: boolean, from: number, at: number }} glow
  * @property {{ on: boolean, from: number, at: number }} tail
  */
@@ -74,7 +78,18 @@ export function createKittenStage(canvas, options = {}) {
   /** @type {number | null} The time the drifting has been worked out up to. */
   let simMs = null;
   let startMs = 0;
-  /** @type {{ time: number, seq: number, down: boolean, note: number }[]} */
+  /**
+   * @typedef {object} KittenEvent
+   * @property {number} time
+   * @property {number} seq
+   * @property {boolean} down
+   * @property {number} note
+   * @property {number | string} hold   What holds the kitten: the key's note, or a name for one played note.
+   * @property {string} [kind]          For a note the page plays: 'repeat' or 'preview'.
+   * @property {string} [groupId]
+   * @property {number} [start]         When that note begins, on its press and its release alike.
+   */
+  /** @type {KittenEvent[]} */
   let queue = [];
   let sorted = true;
   let seq = 0;
@@ -157,18 +172,18 @@ export function createKittenStage(canvas, options = {}) {
     return k.tail.from * Math.exp(-dt / TAIL_BACK_MS);
   }
 
-  /** @param {{ time: number, down: boolean, note: number }} event */
+  /** @param {KittenEvent} event */
   function apply(event) {
     const k = kittenFor(event.note);
     if (!k) return;
     const t = event.time;
     if (event.down) {
-      k.holds.add(event.note);
+      k.holds.add(event.hold);
       k.glow = { on: true, from: glowAt(k, t), at: t };
       // Every press jolts the tail, also when the kitten is already lit.
       k.tail = { on: true, from: Math.min(tailAt(k, t), 0.6), at: t };
     } else {
-      if (!k.holds.delete(event.note) || k.holds.size) return;
+      if (!k.holds.delete(event.hold) || k.holds.size) return;
       k.glow = { on: false, from: glowAt(k, t), at: t };
       k.tail = { on: false, from: tailAt(k, t), at: t };
     }
@@ -178,8 +193,40 @@ export function createKittenStage(canvas, options = {}) {
     if (!Number.isFinite(note)) return;
     let time = Number.isFinite(timeMs) ? timeMs : latestMs;
     if (latestMs > -Infinity && time > latestMs + MAX_LEAD_MS) time = latestMs + MAX_LEAD_MS;
-    queue.push({ time, seq: seq++, down, note: Math.round(note) });
+    queue.push({ time, seq: seq++, down, note: Math.round(note), hold: Math.round(note) });
     sorted = false;
+  }
+
+  /** A note the page plays by itself: its kitten is lit from timeMs for lengthMs. */
+  function play(kind, groupId, note, timeMs, lengthMs) {
+    if (!Number.isFinite(note) || !Number.isFinite(timeMs)) return;
+    let start = timeMs;
+    if (latestMs > -Infinity && start > latestMs + MAX_PLAY_LEAD_MS) start = latestMs + MAX_PLAY_LEAD_MS;
+    const length = Number.isFinite(lengthMs) && lengthMs > 0 ? lengthMs : 30;
+    const hold = 'played ' + seq;
+    const shared = { note: Math.round(note), hold, kind, groupId, start };
+    queue.push({ time: start, seq: seq++, down: true, ...shared });
+    queue.push({ time: start + length, seq: seq++, down: false, ...shared });
+    sorted = false;
+  }
+
+  /**
+   * The page cut notes it was playing by itself. Those that begin at fromMs
+   * or later never light; with `sounding`, those lit now go out at fromMs too.
+   * @param {string | null} kind      'repeat', 'preview', or null for both.
+   * @param {string | null} groupId   null for every group.
+   */
+  function cut(kind, groupId, fromMs, sounding) {
+    const from = Number.isFinite(fromMs) ? fromMs : latestMs;
+    const ours = (e) => e.kind !== undefined && (kind === null || e.kind === kind) && (groupId === null || e.groupId === groupId);
+    queue = queue.filter((e) => !(ours(e) && /** @type {number} */ (e.start) >= from));
+    if (!sounding) return;
+    for (const e of queue) {
+      if (ours(e) && !e.down && e.time > from) {
+        e.time = from;
+        sorted = false;
+      }
+    }
   }
 
   /** Applies every call whose time has come, in time order. */
@@ -330,7 +377,27 @@ export function createKittenStage(canvas, options = {}) {
       schedule(false, note, timeMs);
     },
 
-    /** Lets go of every key at once, as when a keyboard is unplugged. */
+    /**
+     * A note the page plays by itself lights its kitten while it sounds.
+     * @param {string} kind       'repeat' or 'preview'
+     * @param {string} groupId
+     * @param {number} note
+     * @param {number} timeMs     When it begins; this may be well ahead.
+     * @param {number} lengthMs
+     */
+    autoNote: play,
+
+    /** Notes the page was playing by itself were cut: see cut above. */
+    autoCut(kind, groupId, fromMs, sounding) {
+      cut(kind === undefined ? null : kind, groupId === undefined ? null : groupId, fromMs, !!sounding);
+    },
+
+    /** Brings the kittens up to a moment without drawing, for while they are not on show. */
+    catchUp(nowMs) {
+      advance(nowMs);
+    },
+
+    /** Lets go of everything at once: held keys and notes the page is playing. */
     releaseAll(timeMs) {
       const t = Number.isFinite(timeMs) ? timeMs : latestMs;
       queue = [];

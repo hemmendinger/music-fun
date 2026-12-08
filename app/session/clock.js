@@ -80,6 +80,7 @@ export function clockParts(ctx) {
       ctx.engine.cut(item.voice);
       return false;
     });
+    ctx.stage.autoCut('repeat', id, ctx.now.toPerf(fromTime), false);
   }
 
   /** The scheduler reports a note of a repeat. */
@@ -91,9 +92,10 @@ export function clockParts(ctx) {
     const extra = note.slide && info.slideFrom !== undefined ? { slideFrom: info.slideFrom } : {};
     const voice = ctx.engine.play(g.group.instrument, note.note, note.vel || 100, when, seconds, extra);
     if (voice) ctx.loopVoices.push({ id, voice, when, end: when + seconds });
+    const timeMs = ctx.now.toPerf(when);
+    ctx.stage.autoNote('repeat', id, note.note, timeMs, seconds * 1000);
     if (note.ghost || g.lastLoopStep === step) return;
     g.lastLoopStep = step;
-    const timeMs = ctx.now.toPerf(when);
     const move = g.mover.note(info.top, timeMs);
     if (move) ctx.stage.step(g.id, move, timeMs);
   }

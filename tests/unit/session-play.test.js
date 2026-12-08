@@ -67,6 +67,22 @@ test('the repeat plays the right notes at the right times, round after round', (
   assert.deepEqual(rig.snap().clock, { running: true, bar: 2, beat: 3 });
 });
 
+test('the stage is told of every note a repeat plays, ghosts included, and of the cut when it stops', () => {
+  const rig = makeRig();
+  rig.playRows(bassRows(10));
+  rig.runTo(14.1);
+  const told = rig.stageCalls('autoNote').map((call) => [call.args[0], call.args[1], call.args[2], call.args[3], Math.round(call.args[4])]);
+  const played = rig.plays('bass').map((p) => ['repeat', 'bass', p.note, ms(p.when), Math.round(p.seconds * 1000)]);
+  assert.ok(played.length >= 6, 'the repeat has played a round');
+  assert.deepEqual(told, played, 'one for each note handed to the engine: its key, its time, its length');
+  assert.ok(told.some(([, , note]) => note === 40), 'the ghost note too: it sounds, so it is told');
+
+  const before = rig.stageCalls('autoCut').length;
+  rig.session.loopButton();
+  const cuts = rig.stageCalls('autoCut').slice(before).map((call) => call.args);
+  assert.ok(cuts.some(([kind, id, , sounding]) => kind === 'repeat' && id === 'bass' && sounding === false), 'the bass repeat is cut from the next step');
+});
+
 test('playing the part again stops the repeat from the next step, and the clock with it', () => {
   const rig = makeRig();
   rig.playRows(bassRows(10));
@@ -232,6 +248,8 @@ test('panic: every sound, repeat, key, preview and lesson stops', () => {
   assert.equal(snap.preview.playing, false);
   assert.equal(snap.lesson, null);
   assert.deepEqual(snap.selected.held, []);
+  const lastCut = rig.stageCalls('autoCut').pop();
+  assert.deepEqual(lastCut && [lastCut.args[0], lastCut.args[1], lastCut.args[3]], [null, null, true], 'the stage is told that everything is silent');
   const count = rig.plays().length;
   rig.runTo(15);
   assert.equal(rig.plays().length, count);

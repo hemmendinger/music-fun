@@ -210,6 +210,22 @@ test('the whole page: choosing Kittens shows the kitten stage, and held keys lig
     keyboard.disconnect();
     await until(() => lit().length === 0, 'unplugging to put the kitten out');
 
+    // A part set to repeat lights its kittens by itself, with no key held.
+    const song = /** @type {HTMLSelectElement} */ ($('#song'));
+    song.value = 'example';
+    song.dispatchEvent(new win.Event('change'));
+    await wait(300);
+    /** @type {HTMLElement} */ ($('.act-repeat')).click();
+    const seen = new Set();
+    await until(() => {
+      for (const note of lit()) seen.add(note);
+      return seen.size >= 3;
+    }, 'the repeating part to light several kittens in turn, saw ' + [...seen], 6000);
+    $('#stop').click();
+    await until(() => lit().length === 0, 'Stop everything to put the kittens out');
+    await wait(700);
+    assert.equal(lit().length, 0, 'and none lights again once the repeat has stopped');
+
     // Back to the dancers.
     choice.value = 'dancers';
     choice.dispatchEvent(new win.Event('change'));

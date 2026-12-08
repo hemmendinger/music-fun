@@ -153,6 +153,12 @@
  *   wide shows the whole stage; follow moves in on one group.
  * @property {(on: boolean, timeMs: number) => void} setFinale
  *   On: every group leaves its lane and joins one shared path. Off: back to the lanes.
+ * @property {(kind: 'repeat' | 'preview', groupId: string, note: number, timeMs: number, lengthMs: number) => void} [autoNote]
+ *   A note the page plays by itself, in a repeat or a preview: which key, when it begins and how long it sounds.
+ *   A stage may leave this out; the dancers do, as each of their moves already comes through step.
+ * @property {(kind: 'repeat' | 'preview' | null, groupId: string | null, fromMs: number, sounding: boolean) => void} [autoCut]
+ *   The page cut such notes: those of this kind and group (null for all) that begin at fromMs or later
+ *   will not sound; with `sounding`, those sounding at fromMs stop there too.
  * @property {(nowMs: number) => void} draw
  *   Draws one frame for the given time. The same calls and the same time always give the same picture.
  * @property {() => void} start   Starts drawing on every screen frame.

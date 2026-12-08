@@ -17,9 +17,15 @@ test('a preview plays the part once, ghosts and slides included, without moving 
   assert.equal(rig.snap().preview.moment, 1);
   assert.equal(rig.stageCalls('step').length, 0);
 
+  // The stage is told of each note, so a stage that shows notes can light them.
+  assert.deepEqual(rig.stageCalls('autoNote').map((call) => [call.args[0], call.args[1], call.args[2], call.args[3]]),
+    played.map((p) => ['preview', 'bass', p.note, ms(p.when)]));
+
   rig.session.stopPreview();
   assert.deepEqual(rig.engineCalls('cut').map((call) => call.args[0]), played.map((p) => p.voice));
   assert.equal(rig.snap().preview.playing, false);
+  const cut = rig.stageCalls('autoCut').pop();
+  assert.deepEqual(cut && [cut.args[0], cut.args[1], cut.args[3]], ['preview', null, true], 'and of the cut, sounding notes included');
 });
 
 test('the end of a preview is noticed, and the listeners told', () => {

@@ -121,6 +121,8 @@ export function createSession(args) {
     ctx.releaseKeys(ctx.held.releaseAll());
     ctx.buttonsDown.clear();
     ctx.engine.allOff();
+    // Whatever was still ringing is silent now.
+    ctx.stage.autoCut(null, null, ctx.now.perf, true);
   }
 
   function tick() {

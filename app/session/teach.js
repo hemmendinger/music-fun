@@ -37,6 +37,7 @@ export function teachParts(ctx) {
       const voice = ctx.engine.play(g.group.instrument, note.note, note.vel || 100, when, seconds,
         slideFrom !== undefined ? { slideFrom } : {});
       if (voice) voices.push(voice);
+      ctx.stage.autoNote('preview', g.id, note.note, ctx.now.toPerf(when), seconds * 1000);
       endStep = Math.max(endStep, note.at + (note.len || 1));
     }
     ctx.preview = {
@@ -50,6 +51,7 @@ export function teachParts(ctx) {
   function cutPreview() {
     if (!ctx.preview) return;
     for (const voice of ctx.preview.voices) ctx.engine.cut(voice);
+    ctx.stage.autoCut('preview', null, ctx.now.perf, true);
     ctx.preview = null;
   }
 

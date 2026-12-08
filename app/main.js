@@ -51,9 +51,12 @@ const page = createPage(root, {
 });
 const stage = createStage(page.canvas);
 // The second stage: a kitten for each key, lit while the key is held. It hears
-// the keyboard directly, so it shows only keys a person presses, never the
-// parts that play by themselves.
+// the keyboard directly, and the session tells it of every note it plays by
+// itself (a repeat, a preview), so those light their kittens too.
 const kittens = createKittenStage(page.kittenCanvas);
+// What the session is given as its stage: the dancers, with the notes the
+// page plays by itself passed on to the kittens.
+const sessionStage = Object.assign({}, stage, { autoNote: kittens.autoNote, autoCut: kittens.autoCut });
 let kittenKeys = { low: 41, high: 72 };
 /** @type {Map<string, number>} keys held on the keyboard: the key's own name -> its note */
 const kittenHolds = new Map();
@@ -135,7 +138,7 @@ function makeSession(engine, audioTime) {
   const before = session ? session.snapshot() : null;
   const next = createSession({
     engine,
-    stage,
+    stage: sessionStage,
     songs: loaded,
     options: before ? before.options : resolveConfig('practice', loadSavedOptions(storage)),
     audioTime,
@@ -175,6 +178,8 @@ function tick() {
   // again, or when the stage is switched back from the kittens.
   ticks++;
   if ((document.hidden || page.stage() !== 'dancers') && ticks % 10 === 0) stage.draw(performance.now());
+  // The kittens, when not on show, only keep count of what is held and played.
+  if ((document.hidden || page.stage() !== 'kittens') && ticks % 10 === 0) kittens.catchUp(performance.now());
 }
 
 // ---------- Start ----------

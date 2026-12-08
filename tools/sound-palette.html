@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound palette</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1115;
+    --panel: #181b21;
+    --line: #2b303a;
+    --text: #e9ebef;
+    --dim: #9ba4b3;
+    --accent: #7cc4ff;
+    --good: #6fdc8c;
+    --bad: #ff9a9a;
+    --warn: #ffd479;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; display: grid; gap: 16px; }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  header p { margin: 0; color: var(--dim); }
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 800px) { .columns { grid-template-columns: 1fr; } }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    min-width: 0;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  h2.sub { margin-top: 18px; }
+  ol, ul { margin: 0; padding-left: 1.3em; }
+  li { margin-bottom: 6px; }
+  .note { color: var(--dim); font-size: 0.9rem; margin: 10px 0 0; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button {
+    font: inherit;
+    color: var(--text);
+    background: #2a3140;
+    border: 1px solid #3a4354;
+    border-radius: 8px;
+    padding: 8px 16px;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { background: #343d50; }
+  button:disabled { opacity: 0.55; cursor: default; }
+  button.primary {
+    background: #1f6fb5;
+    border-color: #2b82cf;
+    font-weight: 600;
+    font-size: 1.05rem;
+    padding: 10px 22px;
+  }
+  button.primary:hover:not(:disabled) { background: #2a7fc8; }
+  button.choice[aria-pressed="true"] {
+    background: #1f6fb5;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  button.choice[aria-pressed="true"]::before { content: "\25CF\00a0\00a0"; }
+  #soundHint { margin: 12px 0 0; color: var(--dim); }
+  .setting {
+    display: grid;
+    grid-template-columns: 11em 1fr 8em;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .setting label { color: var(--text); }
+  .setting output { color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  select {
+    font: inherit;
+    color: var(--text);
+    background: #2a3140;
+    border: 1px solid #3a4354;
+    border-radius: 8px;
+    padding: 6px 10px;
+    max-width: 14em;
+  }
+  #settingsText {
+    width: 100%;
+    height: 12em;
+    margin-top: 10px;
+    font: 0.85rem/1.4 ui-monospace, Consolas, monospace;
+    color: var(--text);
+    background: #10141b;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px;
+  }
+  #settingsText[hidden] { display: none; }
+  #status {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border-left: 4px solid var(--accent);
+    background: #141a22;
+  }
+  #status.good { border-left-color: var(--good); }
+  #status.warn { border-left-color: var(--warn); }
+  #status.bad { border-left-color: var(--bad); }
+  #status p { margin: 0 0 6px; }
+  #status p:first-child { font-weight: 600; }
+  #status p:last-child { margin-bottom: 0; }
+  .meter {
+    height: 14px;
+    background: #10141b;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  #meterFill { height: 100%; width: 0%; background: var(--good); }
+  dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+  dl.facts dt { color: var(--dim); }
+  dl.facts dd { margin: 0; }
+  #lastKey { display: flex; align-items: baseline; gap: 24px; flex-wrap: wrap; }
+  #lastNote { font-size: 5rem; font-weight: 700; line-height: 1; min-width: 2.6ch; color: var(--good); }
+  #lastKey.empty #lastNote, #lastKey.released #lastNote { color: var(--dim); }
+  #lastDetail { font-size: 1.15rem; color: var(--dim); }
+  @media (max-width: 600px) {
+    .setting { grid-template-columns: 1fr 6em; }
+    .setting input, .setting select { grid-column: 1 / -1; grid-row: 2; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sound palette</h1>
+    <p>Two sounds built in the style of the song's bass and keyboard riff. Play them from your keyboard, tune them by ear against the record, then copy the settings back.</p>
+  </header>
+
+  <div class="columns">
+    <section aria-labelledby="h-steps">
+      <h2 id="h-steps">Before you start</h2>
+      <ol>
+        <li>Use wired speakers or headphones. Bluetooth adds a delay you will hear.</li>
+        <li>Turn your volume down first, then bring it up once you hear the tone.</li>
+        <li>Click Start. If Chrome asks about MIDI devices, choose Allow.</li>
+      </ol>
+      <h2 id="h-try" class="sub">Things to try</h2>
+      <ul aria-labelledby="h-try">
+        <li>Switch sounds with 1 and 2, or with the keyboard's PLAY, STOP and RECORD buttons.</li>
+        <li>Move the mod wheel to sweep a filter over the whole sound.</li>
+        <li>Hold a bass note and press another to hear the slide.</li>
+        <li>Play the keyboard riff short and listen for the echo.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="h-play">
+      <h2 id="h-play">Play</h2>
+      <div class="actions">
+        <button id="start" class="primary" type="button">Start</button>
+        <button id="test" type="button" disabled>Test tone</button>
+        <button id="panic" type="button" disabled>Stop all sound (Esc)</button>
+      </div>
+      <div id="status" role="status" aria-live="polite"></div>
+
+      <h2 id="h-level" class="sub">Sound level</h2>
+      <div class="meter" role="img" aria-labelledby="h-level"><div id="meterFill"></div></div>
+
+      <h2 id="h-facts" class="sub">Details</h2>
+      <dl class="facts" aria-labelledby="h-facts">
+        <dt>Current sound</dt><dd id="factSound">&ndash;</dd>
+        <dt>MIDI device</dt><dd id="factDevice">not started</dd>
+        <dt>Sound engine</dt><dd id="factAudio">not started</dd>
+        <dt>Keys sounding</dt><dd id="factHeld">0</dd>
+        <dt>Browser's output delay</dt><dd id="factLatency">&ndash;</dd>
+        <dt>Keyboard to page</dt><dd id="factMidiDelay">&ndash;</dd>
+      </dl>
+      <p class="note">The output delay is the browser's own estimate, and it is only part of the delay between key and ear. Trust your ears first.</p>
+    </section>
+  </div>
+
+  <section aria-labelledby="h-sound">
+    <h2 id="h-sound">Sound</h2>
+    <div class="actions" id="soundButtons"></div>
+    <p id="soundHint"></p>
+  </section>
+
+  <section aria-labelledby="h-settings">
+    <h2 id="h-settings">Settings</h2>
+    <div id="settingsList"></div>
+    <div class="actions">
+      <button id="copy" type="button">Copy settings</button>
+      <button id="reset" type="button">Reset this sound</button>
+    </div>
+    <p class="note" id="copyNote" role="status">Changes apply from the next note you play.</p>
+    <textarea id="settingsText" readonly hidden aria-label="Settings to copy"></textarea>
+  </section>
+
+  <section aria-labelledby="h-last">
+    <h2 id="h-last">Last key</h2>
+    <div id="lastKey" class="empty">
+      <div id="lastNote">&ndash;</div>
+      <div id="lastDetail">No key pressed yet.</div>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+
+// ---------- The two sounds ----------
+
+const PATCHES = {
+  bass: {
+    label: 'Bass', mono: true, wave: 'sawtooth', octave: -1, sub: 0,
+    cutoff: 450, resonance: 6, envAmount: 1.5, envAttack: 0.003, envDecay: 0.22, envSustain: 0,
+    ampAttack: 0.002, ampRelease: 0.03, glide: 0.03,
+    drive: 0.2, delayMix: 0, delayFeedback: 0, volume: 1
+  },
+  lead: {
+    label: 'Keyboard riff', mono: false, wave: 'square', octave: 0, sub: 0,
+    cutoff: 500, resonance: 8, envAmount: 2.5, envAttack: 0.07, envDecay: 0.18, envSustain: 0.3,
+    ampAttack: 0.003, ampRelease: 0.06, glide: 0,
+    drive: 0, delayMix: 0.25, delayFeedback: 0.4, volume: 0.8
+  }
+};
+
+const DEFAULT_PATCHES = JSON.parse(JSON.stringify(PATCHES));
+
+const SOUND_HINTS = {
+  bass: 'Round and plucky with a little squelch. Hold one key and press another to hear it slide.',
+  lead: 'A hollow, bouncy tone that goes wah on every note, with an echo. Play it short.'
+};
+
+const TEST_NOTES = { bass: 48, lead: 72 };
+
+// ---------- Sound engine ----------
+
+const PEAK = 0.25;       // loudest a single key gets
+const FLOOR = 0.35;      // the softest hit plays at this fraction of PEAK, so it stays audible
+const MAX_VOICES = 10;   // most keys sounding at once
+const TEMPO_BPM = 121;
+const EIGHTH = 60 / TEMPO_BPM / 2;   // seconds
+const DOTTED_EIGHTH = EIGHTH * 1.5;
+const FILTER_MIN = 20;    // Hz, lowest filter frequency we ever schedule
+const FILTER_MAX = 18000; // Hz, highest
+const SWEEP_CLOSED = 300; // Hz, where the mod wheel closes the sweep filter at its top
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+function noteName(n) {
+  return NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 1);
+}
+
+function loudness(velocity) {
+  return PEAK * (FLOOR + (1 - FLOOR) * Math.pow(velocity / 127, 0.8));
+}
+
+function noteFrequency(note, octave) {
+  return 440 * Math.pow(2, (note - 69) / 12 + octave);
+}
+
+// A finite number of at least `floor`, whatever was passed in.
+function atLeast(value, floor) {
+  return Number.isFinite(value) ? Math.max(floor, value) : floor;
+}
+
+function clampFilter(hz) {
+  return Number.isFinite(hz) ? Math.min(FILTER_MAX, Math.max(FILTER_MIN, hz)) : FILTER_MAX;
+}
+
+// Soft saturation. Quiet sounds pass almost unchanged; strength 0 is a straight line.
+function driveCurve(drive) {
+  const size = 2049;
+  const curve = new Float32Array(size);
+  const k = atLeast(drive, 0) * 16;
+  for (let i = 0; i < size; i++) {
+    const x = (i / (size - 1)) * 2 - 1;
+    curve[i] = k < 0.001 ? x : Math.tanh(k * x) / k;
+  }
+  return curve;
+}
+
+// The last stage: peaks bend over gently instead of clipping.
+function softClipCurve() {
+  const size = 2049;
+  const curve = new Float32Array(size);
+  for (let i = 0; i < size; i++) {
+    const x = (i / (size - 1)) * 2 - 1;
+    curve[i] = Math.tanh(2 * x) / 2;
+  }
+  return curve;
+}
+
+// Builds the sound chain on any audio context, live or offline:
+// each key's oscillators -> two low-pass filters -> its own level -> the sound's bus
+// (drive, echo) -> shared sweep filter -> soft clip -> master -> output.
+// Every call takes a time on that context's clock.
+function makeSynth(context) {
+  const master = context.createGain();
+  master.gain.value = 0.8;
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 1024;
+  const softClip = context.createWaveShaper();
+  softClip.curve = softClipCurve();
+  softClip.oversample = '2x';
+  const sweep = context.createBiquadFilter();
+  sweep.type = 'lowpass';
+  sweep.frequency.value = FILTER_MAX;
+  sweep.Q.value = 0.707;
+  sweep.connect(softClip);
+  softClip.connect(master);
+  master.connect(context.destination);
+  master.connect(analyser);
+
+  const buses = new Map();  // patch object -> its bus
+
+  // One bus per patch: drive, a dry path, and a stereo echo, all feeding the sweep filter.
+  function makeBus(patch) {
+    const input = context.createGain();
+    const shaper = context.createWaveShaper();
+    shaper.curve = driveCurve(patch.drive);
+    shaper.oversample = '2x';
+    input.connect(shaper);
+    shaper.connect(sweep);
+
+    const send = context.createGain();
+    send.gain.value = Math.min(1, atLeast(patch.delayMix, 0));
+    shaper.connect(send);
+
+    const feedbacks = [];
+    [[EIGHTH, -1], [DOTTED_EIGHTH, 1]].forEach(([time, pan]) => {
+      const delay = context.createDelay(1);
+      delay.delayTime.value = time;
+      const tone = context.createBiquadFilter();
+      tone.type = 'lowpass';
+      tone.frequency.value = 3000;
+      const feedback = context.createGain();
+      feedback.gain.value = Math.min(0.9, atLeast(patch.delayFeedback, 0));
+      const panner = context.createStereoPanner();
+      panner.pan.value = pan;
+      send.connect(delay);
+      delay.connect(tone);
+      tone.connect(feedback);
+      feedback.connect(delay);
+      tone.connect(panner);
+      panner.connect(sweep);
+      feedbacks.push(feedback);
+    });
+    return { input, shaper, send, feedbacks, drive: patch.drive };
+  }
+
+  function busFor(patch) {
+    if (!buses.has(patch)) buses.set(patch, makeBus(patch));
+    return buses.get(patch);
+  }
+
+  // Brings a bus in line with its patch's current drive and echo settings.
+  function tuneBus(bus, patch, when) {
+    if (patch.drive !== bus.drive) {
+      bus.shaper.curve = driveCurve(patch.drive);
+      bus.drive = patch.drive;
+    }
+    bus.send.gain.setTargetAtTime(Math.min(1, atLeast(patch.delayMix, 0)), when, 0.01);
+    const feedback = Math.min(0.9, atLeast(patch.delayFeedback, 0));
+    bus.feedbacks.forEach((node) => node.gain.setTargetAtTime(feedback, when, 0.01));
+  }
+
+  Object.values(PATCHES).forEach(busFor);
+
+  function at(when) {
+    return Number.isFinite(when) ? when : context.currentTime;
+  }
+
+  return {
+    master,
+    analyser,
+    start(patch, note, velocity, when) {
+      when = at(when);
+      const p = Object.assign({}, patch);  // this voice keeps the settings it started with
+      const bus = busFor(patch);
+      tuneBus(bus, patch, when);
+
+      const freq = noteFrequency(note, p.octave);
+      const main = context.createOscillator();
+      main.type = p.wave === 'square' ? 'square' : 'sawtooth';
+      main.frequency.value = freq;
+      const oscillators = [main];
+
+      const filterA = context.createBiquadFilter();
+      filterA.type = 'lowpass';
+      filterA.Q.value = atLeast(p.resonance, 0.1);
+      const filterB = context.createBiquadFilter();
+      filterB.type = 'lowpass';
+      filterB.Q.value = 0.707;
+      const level = context.createGain();
+
+      main.connect(filterA);
+      let sub = null;
+      let subGain = null;
+      if (p.sub > 0) {
+        sub = context.createOscillator();
+        sub.type = 'square';
+        sub.frequency.value = freq / 2;
+        subGain = context.createGain();
+        subGain.gain.value = p.sub;
+        sub.connect(subGain);
+        subGain.connect(filterA);
+        oscillators.push(sub);
+      }
+      filterA.connect(filterB);
+      filterB.connect(level);
+      level.connect(bus.input);
+
+      // Filter envelope: both filters follow the same curve.
+      const base = clampFilter(p.cutoff);
+      const peak = clampFilter(p.cutoff * Math.pow(2, p.envAmount));
+      const rest = clampFilter(p.cutoff * Math.pow(2, p.envAmount * p.envSustain));
+      const attack = atLeast(p.envAttack, 0.001);
+      const decay = atLeast(p.envDecay, 0.01) / 3;
+      [filterA, filterB].forEach((filter) => {
+        filter.frequency.setValueAtTime(base, when);
+        filter.frequency.exponentialRampToValueAtTime(peak, when + attack);
+        filter.frequency.setTargetAtTime(rest, when + attack, decay);
+      });
+
+      // Level envelope: a short rise, then held until release.
+      const ampAttack = atLeast(p.ampAttack, 0.001);
+      level.gain.setValueAtTime(0, when);
+      level.gain.linearRampToValueAtTime(loudness(velocity) * atLeast(p.volume, 0), when + ampAttack);
+
+      const nodes = [main, sub, subGain, filterA, filterB, level].filter(Boolean);
+      main.onended = () => nodes.forEach((node) => node.disconnect());
+      oscillators.forEach((osc) => osc.start(when));
+      return { oscillators, level, patch: p, released: false };
+    },
+    release(voice, when) {
+      if (voice.released) return;
+      voice.released = true;
+      when = at(when);
+      const gain = voice.level.gain;
+      if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(when);
+      else gain.cancelScheduledValues(when);
+      const release = atLeast(voice.patch.ampRelease, 0.01);
+      gain.setTargetAtTime(0, when, release / 3);
+      voice.oscillators.forEach((osc) => osc.stop(when + release * 4 + 0.02));
+    },
+    glideTo(voice, note, when) {
+      if (voice.released) return;
+      when = at(when);
+      const freq = noteFrequency(note, voice.patch.octave);
+      const glide = atLeast(voice.patch.glide, 0);
+      voice.oscillators.forEach((osc, index) => {
+        const target = index === 0 ? freq : freq / 2;  // the sub, when present, sits last
+        if (glide > 0) osc.frequency.setTargetAtTime(target, when, glide / 3);
+        else osc.frequency.setValueAtTime(target, when);
+      });
+    },
+    setSweep(amount, when) {
+      const a = Number.isFinite(amount) ? Math.min(1, Math.max(0, amount)) : 0;
+      const hz = FILTER_MAX * Math.pow(SWEEP_CLOSED / FILTER_MAX, a);
+      sweep.frequency.setTargetAtTime(hz, at(when), 0.02);
+    }
+  };
+}
+
+// ---------- Settings sliders ----------
+
+const ms = (v) => Math.round(v * 1000) + ' ms';
+const fixed = (digits, unit) => (v) => v.toFixed(digits) + (unit || '');
+
+// Slider ranges are in display units; `scale` converts to the patch's own units (seconds).
+// A `log` slider moves in equal steps of pitch, so low values get more room.
+const SETTINGS = [
+  { key: 'octave', label: 'Octave', min: -2, max: 2, step: 1, digits: 0,
+    show: (v) => (v > 0 ? '+' : '') + v + (Math.abs(v) === 1 ? ' octave' : ' octaves') },
+  { key: 'wave', label: 'Wave', options: [['sawtooth', 'Sawtooth'], ['square', 'Square']] },
+  { key: 'sub', label: 'Sub level', min: 0, max: 1, step: 0.01, show: fixed(2) },
+  { key: 'cutoff', label: 'Filter cutoff', min: 100, max: 4000, step: 0.001, log: true, digits: 0,
+    show: (v) => Math.round(v) + ' Hz' },
+  { key: 'resonance', label: 'Resonance', min: 0.5, max: 15, step: 0.1, digits: 1, show: fixed(1) },
+  { key: 'envAmount', label: 'Envelope amount', min: 0, max: 5, step: 0.05, show: fixed(2, ' octaves') },
+  { key: 'envAttack', label: 'Envelope attack', min: 1, max: 200, step: 1, scale: 1000, show: ms },
+  { key: 'envDecay', label: 'Envelope decay', min: 30, max: 800, step: 1, scale: 1000, show: ms },
+  { key: 'envSustain', label: 'Envelope sustain', min: 0, max: 1, step: 0.01, show: fixed(2) },
+  { key: 'ampRelease', label: 'Release', min: 10, max: 400, step: 1, scale: 1000, show: ms },
+  { key: 'glide', label: 'Glide', min: 0, max: 200, step: 1, scale: 1000, show: ms },
+  { key: 'drive', label: 'Drive', min: 0, max: 1, step: 0.01, show: fixed(2) },
+  { key: 'delayMix', label: 'Echo mix', min: 0, max: 0.6, step: 0.01, show: fixed(2) },
+  { key: 'delayFeedback', label: 'Echo feedback', min: 0, max: 0.7, step: 0.01, show: fixed(2) },
+  { key: 'volume', label: 'Volume', min: 0.2, max: 1.5, step: 0.01, show: fixed(2) }
+];
+
+// ---------- Page state ----------
+
+const el = (id) => document.getElementById(id);
+const startButton = el('start');
+const testButton = el('test');
+const panicButton = el('panic');
+const statusBox = el('status');
+const meterFill = el('meterFill');
+const factSound = el('factSound');
+const factDevice = el('factDevice');
+const factAudio = el('factAudio');
+const factHeld = el('factHeld');
+const factLatency = el('factLatency');
+const factMidiDelay = el('factMidiDelay');
+const lastKeyBox = el('lastKey');
+const lastNote = el('lastNote');
+const lastDetail = el('lastDetail');
+const soundButtons = el('soundButtons');
+const soundHint = el('soundHint');
+const settingsList = el('settingsList');
+const copyButton = el('copy');
+const resetButton = el('reset');
+const copyNote = el('copyNote');
+const settingsText = el('settingsText');
+
+let audio = null;     // the live AudioContext, made inside the Start click
+let synth = null;
+let access = null;    // the MIDIAccess object once Chrome grants it
+let started = false;
+let midiProblem = ''; // why MIDI is unavailable, if it is
+let lastShownKey = '';
+let currentPatchName = 'bass';
+let monoVoice = null; // the one voice of a mono sound, while any of its keys is held
+
+const voices = new Map();      // sounding keys of poly sounds: 'inputId|channel|note' -> voice
+const keyPatch = new Map();    // every held key -> the sound it started with
+const monoStack = [];          // held keys of the mono sound, newest last: { key, note }
+const patchButtons = new Map();     // sound name -> its button
+const settingControls = new Map();  // setting key -> { input, output }
+const attached = new Map();    // input id -> input we are listening to
+const openErrors = new Map();  // input id -> why it would not open
+const delays = [];             // recent keyboard-to-page delays in ms
+const meterData = new Float32Array(1024);
+
+const DENIED_HELP = [
+  'Chrome is blocking MIDI for this page.',
+  'Click the icon at the left of the address bar, open Site settings, set MIDI devices to Allow, then reload this page.',
+  'If this page is showing inside a preview pane, open it in a normal Chrome tab instead.'
+];
+
+function deviceName(input) {
+  return input && input.name ? input.name : 'Unknown device';
+}
+
+function setStatus(kind, lines) {
+  statusBox.className = kind;
+  statusBox.replaceChildren(...lines.map((text) => {
+    const p = document.createElement('p');
+    p.textContent = text;
+    return p;
+  }));
+}
+
+// ---------- Choosing and tuning a sound ----------
+
+function selectPatch(name) {
+  if (!PATCHES[name]) return;
+  currentPatchName = name;
+  for (const [patchName, button] of patchButtons) {
+    button.setAttribute('aria-pressed', patchName === name ? 'true' : 'false');
+  }
+  soundHint.textContent = SOUND_HINTS[name] || '';
+  factSound.textContent = PATCHES[name].label;
+  refreshSettings();
+}
+
+// Moves to the next sound, wrapping round at the end.
+function nextPatch() {
+  const names = Object.keys(PATCHES);
+  selectPatch(names[(names.indexOf(currentPatchName) + 1) % names.length]);
+}
+
+function toSlider(setting, value) {
+  return setting.log ? Math.log(value) : value * (setting.scale || 1);
+}
+
+function fromSlider(setting, raw) {
+  const value = setting.log ? Math.exp(raw) : raw / (setting.scale || 1);
+  const digits = setting.digits === undefined ? 5 : setting.digits;
+  return Number(value.toFixed(digits));
+}
+
+function showSetting(setting, value) {
+  const control = settingControls.get(setting.key);
+  control.output.textContent = setting.show ? setting.show(value) : '';
+}
+
+// Sets every control from the current sound's numbers.
+function refreshSettings() {
+  const patch = PATCHES[currentPatchName];
+  SETTINGS.forEach((setting) => {
+    const control = settingControls.get(setting.key);
+    control.input.value = setting.options ? patch[setting.key] : String(toSlider(setting, patch[setting.key]));
+    showSetting(setting, patch[setting.key]);
+  });
+}
+
+function changeSetting(setting, raw) {
+  const patch = PATCHES[currentPatchName];
+  patch[setting.key] = setting.options ? raw : fromSlider(setting, Number(raw));
+  showSetting(setting, patch[setting.key]);
+}
+
+function buildSettingsText() {
+  return 'music-fun sound settings\n' + JSON.stringify(PATCHES, null, 2);
+}
+
+function copySettings() {
+  const text = buildSettingsText();
+  const showByHand = () => {
+    settingsText.value = text;
+    settingsText.hidden = false;
+    settingsText.select();
+    copyNote.textContent = 'Could not copy automatically. The settings are shown below: select them and copy them by hand.';
+  };
+  if (!navigator.clipboard || !navigator.clipboard.writeText) {
+    showByHand();
+    return;
+  }
+  navigator.clipboard.writeText(text).then(() => {
+    settingsText.hidden = true;
+    copyNote.textContent = 'Settings copied. Paste them into your message.';
+  }, showByHand);
+}
+
+function resetPatch() {
+  Object.assign(PATCHES[currentPatchName], JSON.parse(JSON.stringify(DEFAULT_PATCHES[currentPatchName])));
+  refreshSettings();
+  copyNote.textContent = 'This sound is back to its starting settings.';
+}
+
+function buildSoundButtons() {
+  Object.keys(PATCHES).forEach((name, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'choice';
+    button.textContent = PATCHES[name].label + ' (' + (index + 1) + ')';
+    button.addEventListener('click', () => selectPatch(name));
+    patchButtons.set(name, button);
+    soundButtons.append(button);
+  });
+}
+
+function buildSettings() {
+  SETTINGS.forEach((setting) => {
+    const row = document.createElement('div');
+    row.className = 'setting';
+    const label = document.createElement('label');
+    label.htmlFor = 'set-' + setting.key;
+    label.textContent = setting.label;
+    let input;
+    if (setting.options) {
+      input = document.createElement('select');
+      setting.options.forEach(([value, text]) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = text;
+        input.append(option);
+      });
+      input.addEventListener('change', () => changeSetting(setting, input.value));
+    } else {
+      input = document.createElement('input');
+      input.type = 'range';
+      input.min = String(setting.log ? Math.log(setting.min) : setting.min);
+      input.max = String(setting.log ? Math.log(setting.max) : setting.max);
+      input.step = String(setting.step);
+      input.addEventListener('input', () => changeSetting(setting, input.value));
+    }
+    input.id = 'set-' + setting.key;
+    const output = document.createElement('output');
+    output.htmlFor = input.id;
+    row.append(label, input, output);
+    settingsList.append(row);
+    settingControls.set(setting.key, { input, output });
+  });
+}
+
+// ---------- Playing notes: every sounding key is owned here ----------
+
+function showLastKey(key, note, velocity, name, down) {
+  if (!down && key !== lastShownKey) return;
+  lastShownKey = key;
+  lastKeyBox.className = down ? 'down' : 'released';
+  lastNote.textContent = noteName(note);
+  lastDetail.textContent = down
+    ? 'strength ' + velocity + ' of 127 · held · ' + name
+    : 'released · ' + name;
+}
+
+function updateHeld() {
+  factHeld.textContent = String(voices.size + monoStack.length);
+}
+
+// A poly key: its own voice, and the oldest goes first when there are too many.
+function polyOn(key, patch, note, velocity, now) {
+  if (voices.size >= MAX_VOICES) {
+    const oldest = voices.keys().next().value;
+    synth.release(voices.get(oldest), now);
+    voices.delete(oldest);
+    keyPatch.delete(oldest);
+  }
+  voices.set(key, synth.start(patch, note, velocity, now));
+}
+
+function polyOff(key, now) {
+  const voice = voices.get(key);
+  if (!voice) return;
+  synth.release(voice, now);
+  voices.delete(key);
+}
+
+// A mono key: slides the one voice if a key is already held, otherwise starts it.
+function monoOn(key, patch, note, velocity, now) {
+  if (monoVoice && monoStack.length) synth.glideTo(monoVoice, note, now);
+  else monoVoice = synth.start(patch, note, velocity, now);
+  monoStack.push({ key, note });
+}
+
+// Letting go of the top key slides back to the one below it; the last key ends the voice.
+function monoOff(key, now) {
+  const index = monoStack.findIndex((held) => held.key === key);
+  if (index < 0) return;
+  const wasTop = index === monoStack.length - 1;
+  monoStack.splice(index, 1);
+  if (!monoVoice) return;
+  if (!monoStack.length) {
+    synth.release(monoVoice, now);
+    monoVoice = null;
+  } else if (wasTop) {
+    synth.glideTo(monoVoice, monoStack[monoStack.length - 1].note, now);
+  }
+}
+
+// Stops one key using the sound it started with.
+function stopKey(key, now) {
+  const patchName = keyPatch.get(key);
+  if (!patchName) return;
+  keyPatch.delete(key);
+  if (PATCHES[patchName].mono) monoOff(key, now);
+  else polyOff(key, now);
+}
+
+function noteOn(key, note, velocity, name) {
+  if (!audio) return;
+  if (audio.state !== 'running') audio.resume();
+  const now = audio.currentTime;
+  stopKey(key, now);  // the same key pressed again without a release
+  const patch = PATCHES[currentPatchName];
+  keyPatch.set(key, currentPatchName);
+  if (patch.mono) monoOn(key, patch, note, velocity, now);
+  else polyOn(key, patch, note, velocity, now);
+  showLastKey(key, note, velocity, name, true);
+  updateHeld();
+}
+
+function noteOff(key, note, name) {
+  if (!audio || !keyPatch.has(key)) return;
+  stopKey(key, audio.currentTime);
+  showLastKey(key, note, 0, name, false);
+  updateHeld();
+}
+
+// Stops every sounding key, or only those from one input.
+function releaseAll(inputId) {
+  if (!audio) return;
+  const now = audio.currentTime;
+  for (const key of [...keyPatch.keys()]) {
+    if (inputId && !key.startsWith(inputId + '|')) continue;
+    stopKey(key, now);
+  }
+  updateHeld();
+}
+
+// ---------- Incoming MIDI ----------
+
+function handleController(controller, value) {
+  if (controller === 1 && synth) synth.setSweep(value / 127, audio.currentTime);
+  else if (controller >= 105 && controller <= 107 && value === 127) nextPatch();
+}
+
+function handleMessage(event) {
+  const bytes = event.data;
+  if (!bytes || bytes.length < 2) return;
+  const type = bytes[0] & 0xF0;
+  if (type === 0xB0) {
+    if (bytes.length > 2) handleController(bytes[1], bytes[2]);
+    return;
+  }
+  if (type !== 0x90 && type !== 0x80) return;
+  const channel = (bytes[0] & 0x0F) + 1;
+  const note = bytes[1];
+  const velocity = bytes.length > 2 ? bytes[2] : 0;
+  const input = event.target;
+  const name = deviceName(input);
+  const key = (input && input.id ? input.id : name) + '|' + channel + '|' + note;
+
+  delays.push(Math.max(0, performance.now() - event.timeStamp));
+  if (delays.length > 100) delays.shift();
+
+  if (type === 0x90 && velocity > 0) noteOn(key, note, velocity, name);
+  else noteOff(key, note, name);
+}
+
+// ---------- Devices: one listener per input, across unplugging and replugging ----------
+
+function refreshInputs() {
+  if (!access) return;
+  const seen = new Set();
+  access.inputs.forEach((input) => {
+    seen.add(input.id);
+    if (input.state === 'connected') {
+      if (!attached.has(input.id)) {
+        attached.set(input.id, input);
+        openErrors.delete(input.id);
+        // Assigning (not adding) the handler means an input can never have two.
+        input.onmidimessage = handleMessage;
+        input.open().catch((err) => {
+          openErrors.set(input.id, err && err.message ? err.message : 'could not be opened');
+          updateListeningStatus();
+        });
+      }
+    } else if (attached.has(input.id)) {
+      input.onmidimessage = null;
+      attached.delete(input.id);
+      releaseAll(input.id);
+    }
+  });
+  for (const [id, input] of attached) {
+    if (seen.has(id)) continue;
+    input.onmidimessage = null;
+    attached.delete(id);
+    releaseAll(id);
+  }
+  updateListeningStatus();
+}
+
+function updateListeningStatus() {
+  if (!access) return;
+  const connected = [...attached.values()];
+  const failed = connected.filter((input) => openErrors.has(input.id));
+  if (!connected.length) {
+    setStatus('warn', [
+      'Sound is on, but no MIDI device is connected.',
+      'Plug in the keyboard. It will appear here by itself. Test tone works in the meantime.'
+    ]);
+  } else if (failed.length) {
+    setStatus('bad', [
+      deviceName(failed[0]) + ' is listed but could not be opened.',
+      'Another program may be holding it. Close other music software, then unplug the keyboard and plug it back in.'
+    ]);
+  } else {
+    setStatus('good', [
+      'Ready. Play ' + connected.map(deviceName).join(', ') + '.',
+      'Press Esc to stop all sound.'
+    ]);
+  }
+  updateFacts();
+}
+
+// ---------- Details and level meter ----------
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+function updateFacts() {
+  if (access) {
+    const names = [...attached.values()].map(deviceName);
+    factDevice.textContent = names.length ? names.join(', ') : 'none connected';
+  } else {
+    factDevice.textContent = midiProblem || (started ? 'waiting for Chrome' : 'not started');
+  }
+  if (audio) {
+    factAudio.textContent = audio.state === 'running'
+      ? 'running at ' + audio.sampleRate + ' Hz'
+      : audio.state + ' (click Start to resume)';
+    const seconds = (audio.baseLatency || 0) + (audio.outputLatency || 0);
+    factLatency.textContent = seconds > 0 ? 'about ' + Math.round(seconds * 1000) + ' ms' : 'not reported yet';
+    if (audio.state !== 'running') startButton.disabled = false;
+  }
+  if (delays.length) {
+    factMidiDelay.textContent = 'typical ' + median(delays).toFixed(1) + ' ms, worst ' +
+      Math.max(...delays).toFixed(1) + ' ms over the last ' + delays.length +
+      (delays.length === 1 ? ' message' : ' messages');
+  }
+}
+
+function drawMeter() {
+  if (synth) {
+    synth.analyser.getFloatTimeDomainData(meterData);
+    let sum = 0;
+    for (let i = 0; i < meterData.length; i++) sum += meterData[i] * meterData[i];
+    const rms = Math.sqrt(sum / meterData.length);
+    meterFill.style.width = Math.min(100, (rms / 0.12) * 100).toFixed(1) + '%';
+  }
+  requestAnimationFrame(drawMeter);
+}
+
+// ---------- Start ----------
+
+function explainFailure(err) {
+  const name = err && err.name ? err.name : '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    midiProblem = 'blocked by Chrome';
+    setStatus('bad', DENIED_HELP.concat('Sound is on, so Test tone still works.'));
+  } else if (name === 'NotSupportedError') {
+    midiProblem = 'not available on this computer';
+    setStatus('bad', ['This computer reports that MIDI is not available to the browser.']);
+  } else {
+    midiProblem = 'could not be reached';
+    const detail = err && err.message ? err.message : 'no details given';
+    setStatus('bad', ['Could not get MIDI access.', (name || 'Error') + ': ' + detail]);
+  }
+  updateFacts();
+}
+
+async function requestMidi() {
+  if (!navigator.requestMIDIAccess) {
+    midiProblem = 'this browser has no Web MIDI';
+    setStatus('bad', ['This browser has no Web MIDI.', 'Open this page in Chrome or Edge. Test tone still works here.']);
+    updateFacts();
+    return;
+  }
+  startButton.disabled = true;
+  midiProblem = '';
+  setStatus('info', ['Sound is on. Waiting for Chrome’s answer about MIDI devices…']);
+  try {
+    access = await navigator.requestMIDIAccess({ sysex: false });
+  } catch (err) {
+    startButton.disabled = false;
+    explainFailure(err);
+    return;
+  }
+  startButton.textContent = 'Running';
+  access.onstatechange = refreshInputs;
+  refreshInputs();
+}
+
+// Not async on purpose: the sound engine must be created inside the click
+// itself, before any waiting, or Chrome keeps it silent.
+function start() {
+  started = true;
+  if (!audio) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    audio = new AudioCtx({ latencyHint: 'interactive' });
+    synth = makeSynth(audio);
+    audio.onstatechange = updateFacts;
+    requestAnimationFrame(drawMeter);
+    setInterval(updateFacts, 500);
+  }
+  audio.resume();
+  testButton.disabled = false;
+  panicButton.disabled = false;
+  if (!access) requestMidi();
+  updateFacts();
+}
+
+function testTone() {
+  const note = TEST_NOTES[currentPatchName] || 60;
+  const key = 'test|1|' + note;
+  noteOn(key, note, 90, 'Test tone');
+  setTimeout(() => noteOff(key, note, 'Test tone'), 300);
+}
+
+// ---------- Set up ----------
+
+function init() {
+  buildSoundButtons();
+  buildSettings();
+  selectPatch(currentPatchName);
+
+  startButton.addEventListener('click', start);
+  testButton.addEventListener('click', testTone);
+  panicButton.addEventListener('click', () => releaseAll());
+  copyButton.addEventListener('click', copySettings);
+  resetButton.addEventListener('click', resetPatch);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') releaseAll();
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const name = Object.keys(PATCHES)[Number(event.key) - 1];
+    if (name) selectPatch(name);
+  });
+
+  const lines = ['Click Start to turn on the sound and listen for your keyboard.'];
+  if (location.protocol === 'file:') {
+    lines.push('This page was opened as a file. Open http://127.0.0.1:8000/tools/sound-palette.html instead, so that Chrome remembers your answer.');
+  }
+  setStatus('info', lines);
+
+  if (navigator.permissions && navigator.permissions.query) {
+    navigator.permissions.query({ name: 'midi' }).then((permission) => {
+      if (started) return;
+      if (permission.state === 'denied') {
+        setStatus('bad', DENIED_HELP.concat('You can still click Start and use Test tone.'));
+      }
+    }, () => {});
+  }
+}
+
+init();
+</script>
+</body>
+</html>

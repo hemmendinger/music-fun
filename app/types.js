@@ -10,7 +10,8 @@
 /**
  * One note of a part.
  * @typedef {object} PartNote
- * @property {number} at       Where it falls, counted in grid steps (16th notes) from the start of the part. A whole number, 0 or more.
+ * @property {number} at       Where it falls, counted in grid steps (16th notes) from the start of the part. A whole number,
+ *                             0 or more in a song file. A lesson's phrase may count lead-in notes below 0.
  * @property {number} note     The key to press, as the MIDI note number the keyboard sends (60 is C4, the middle C).
  *                             What is heard may be octaves away: each sound has its own octave setting.
  * @property {number} [len]    How long the page holds it when the page plays it, in grid steps. Default 1.

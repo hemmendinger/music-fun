@@ -17,6 +17,7 @@ import { createSilentEngine } from './ui/silent-engine.js';
 import { createPage, savedSong } from './ui/page.js';
 import { restoreTuning } from './ui/tuning.js';
 import { KEY_LABELS } from './ui/keys.js';
+import { startTicker } from './ui/ticker.js';
 import * as words from './ui/words.js';
 
 /** @typedef {import('./session.js').Session} Session */
@@ -59,8 +60,8 @@ let access = null;
 let askingForMidi = false;
 let midiProblem = '';
 let started = false;
-/** @type {any} */
-let ticker = 0;
+let stopTicker = () => {};
+let ticks = 0;
 
 const midi = createMidiInput({
   onNote(note) {
@@ -120,6 +121,10 @@ function makeSession(engine, audioTime) {
 
 function tick() {
   if (session) session.tick();
+  // Out of sight the screen is not redrawn, so the stage is brought up to date
+  // here a few times a second: the dancers are in place when the page is seen again.
+  ticks++;
+  if (document.hidden && ticks % 10 === 0) stage.draw(performance.now());
 }
 
 // ---------- Start ----------
@@ -210,7 +215,7 @@ window.addEventListener('blur', () => page.keys.letGo());
 window.addEventListener('pagehide', () => {
   if (session) session.panic();
   midi.stop();
-  clearInterval(ticker);
+  stopTicker();
   if (audio && audio.state !== 'closed') audio.close().catch(() => {});
 });
 // Coming back to a page the browser kept in memory starts it afresh.
@@ -226,7 +231,7 @@ page.setStartButton({ text: 'Start', disabled: true });
 loadSongs().then((result) => {
   loaded = result;
   makeSession(createSilentEngine(), () => performance.now() / 1000);
-  ticker = setInterval(tick, TICK_MS);
+  stopTicker = startTicker(tick, TICK_MS);
   if (!loaded.songs.length) {
     page.setStatus({ kind: 'bad', lines: ['No song could be loaded.', 'See the problems listed on the right.'] });
     return;

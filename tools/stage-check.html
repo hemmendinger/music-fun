@@ -311,7 +311,7 @@ function wire() {
       const tick = () => stage.beat(performance.now(), beatCount++ % 4 === 0);
       tick();
       beatTimer = setInterval(tick, BEAT_MS);
-      say('The beat is on: the lamps pulse 121 times a minute, more on the first beat of each bar.');
+      say('The beat is on: the lamps pulse 121 times a minute, more on the first beat of each bar, and the cat swimmers bob their heads to it between their moves.');
     }
     beatButton.setAttribute('aria-pressed', String(!!beatTimer));
   });

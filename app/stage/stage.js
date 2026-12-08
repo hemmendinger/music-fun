@@ -215,7 +215,11 @@ export function createStage(canvas, options = {}) {
 
   /** @param {StageEvent} event */
   function apply(event) {
-    if (event.type === 'beat') return lamps.beat(event.time, !!event.data);
+    if (event.type === 'beat') {
+      lamps.beat(event.time, !!event.data);
+      for (const g of groups) g.motion.beat(event.time);
+      return;
+    }
     if (event.type === 'finale') return applyFinale(!!event.data, event.time);
     const g = byId.get(event.groupId || '');
     if (!g) return;

@@ -7,10 +7,11 @@ import { createStage } from '../../app/stage/stage.js';
 import {
   laneLimits, makeLayout, laneSpot, STEP_COUNT, STEP_W, CLEARANCE, STAGE_W, STAGE_H
 } from '../../app/stage/layout.js';
-import { createGroupMotion, HOP_MS, WRAP_MS, IDLE_MS, ACTION_MS, actionLength } from '../../app/stage/motion.js';
+import {
+  createGroupMotion, HOP_MS, WRAP_MS, IDLE_MS, ACTION_MS, BOB_MS, BOB_GAP_MS, actionLength
+} from '../../app/stage/motion.js';
 import { drawDancer } from '../../app/stage/dancer.js';
 import { FIGURES, findFigure } from '../../app/stage/figures/index.js';
-import { BOB_MS, HEAD_TILT, TAIL_SWING } from '../../app/stage/figures/catSwimmer.js';
 import { REACTIONS, ROUTINES } from '../../app/names.js';
 
 const SAMPLE = [
@@ -166,39 +167,79 @@ test('the group settles into its idle pose after a while without moving', () => 
   assert.near(idle.a1, 0, 5, 'idle pose');
 });
 
-test('cat swimmers standing still bob their heads to one side together, tails swinging along', () => {
-  const motion = createGroupMotion(FIGURES.catSwimmer, 4);
+test('cat swimmers bob their heads on the beat between moves, tails swinging along', () => {
+  const cat = FIGURES.catSwimmer;
+  const tilt = /** @type {number} */ (cat.bob && cat.bob.head);
+  const swing = /** @type {number} */ (cat.bob && cat.bob.tail);
   const spots = [0, 1, 2, 3].map((k) => ({ x: -40 * k, y: 0 }));
+  const motion = createGroupMotion(cat, 4);
   motion.place(spots);
-  motion.move(spots, T0, { quick: false, facing: 1 });
-  const dancing = motion.sample(0, T0 + 400).pose;
-  assert.equal(dancing.head, 0, 'head upright while dancing');
-  assert.equal(dancing.tail, 0, 'tail still while dancing');
+  const head = (t, k = 0) => motion.sample(k, t).pose.head;
+  /** The furthest the head goes over in a stretch of time. */
+  const furthest = (from, to) => {
+    let most = 0;
+    for (let t = from; t <= to; t += 5) most = Math.max(most, head(t));
+    return most;
+  };
 
-  const rest = T0 + IDLE_MS;
-  const start = motion.sample(0, rest).pose;
-  assert.near(start.head, 0, 0.001, 'the bob starts from upright');
-  const far = [0, 1, 2, 3].map((k) => motion.sample(k, rest + BOB_MS / 2).pose);
-  for (const pose of far) {
-    assert.near(pose.head, HEAD_TILT, 0.001, 'head tipped over at the far end of the bob');
-    assert.near(pose.tail, TAIL_SWING, 0.001, 'tail swung over with it');
-  }
-  const back = motion.sample(0, rest + BOB_MS).pose;
-  assert.near(back.head, 0, 0.001, 'and upright again');
-  assert.near(back.tail, 0, 0.001, 'tail back too');
-  for (let dt = 0; dt <= BOB_MS * 3; dt += 25) {
-    const pose = motion.sample(0, rest + dt).pose;
-    assert.ok(pose.head >= 0, 'only ever to the one side, got ' + pose.head + ' at ' + dt);
-    assert.near(pose.tail * HEAD_TILT, pose.head * TAIL_SWING, 0.001, 'tail keeps time with the head');
+  assert.equal(furthest(T0, T0 + 3000), 0, 'no beat, no bob');
+
+  // A beat while they stand: over to one side and back, all four together
+  const beat = T0 + 3000;
+  motion.beat(beat);
+  assert.equal(head(beat), 0, 'the bob starts from upright');
+  assert.near(furthest(beat, beat + BOB_MS), tilt, 0.2, 'head tipped right over');
+  assert.equal(head(beat + BOB_MS), 0, 'and upright again');
+  for (let dt = 0; dt <= BOB_MS; dt += 10) {
+    const poses = [0, 1, 2, 3].map((k) => motion.sample(k, beat + dt).pose);
+    assert.ok(poses[0].head >= 0, 'only ever to the one side, got ' + poses[0].head + ' at ' + dt);
+    assert.near(poses[0].tail * tilt, poses[0].head * swing, 0.001, 'tail keeps time with the head');
+    for (const pose of poses) assert.equal(pose.head, poses[0].head, 'the whole line together');
   }
 
-  // A group that has not danced yet stands and bobs too, without odd numbers.
-  const fresh = createGroupMotion(FIGURES.catSwimmer, 1);
-  fresh.place([{ x: 0, y: 0 }]);
-  for (let t = 0; t <= BOB_MS; t += 50) {
-    const pose = fresh.sample(0, t).pose;
-    assert.ok(pose.head >= 0 && pose.head <= HEAD_TILT + 0.001, 'head within the bob at ' + t + ', got ' + pose.head);
-  }
+  // A run of moves: the beats in it, and the one just after it, do not bob
+  const run = beat + 1000;
+  motion.beat(run);
+  motion.move(spots, run, { quick: false, facing: 1 });
+  motion.move(spots, run + 250, { quick: false, facing: 1 });
+  motion.beat(run + 500);
+  assert.ok(250 < BOB_GAP_MS, 'the beat after the run comes too soon for a bob');
+  assert.equal(furthest(run, run + 999), 0, 'no bob while moving or just after');
+
+  // The next beat finds them standing, so it bobs
+  motion.beat(run + 1000);
+  assert.near(furthest(run + 1000, run + 1000 + BOB_MS), tilt, 0.2, 'bob on the first beat in the gap');
+
+  // A move in the middle of a bob takes the head back up quickly, without a jump
+  motion.beat(run + 1500);
+  const during = head(run + 1600);
+  assert.ok(during > tilt / 2, 'in mid-bob, got ' + during);
+  motion.move(spots, run + 1600, { quick: false, facing: 1 });
+  assert.near(head(run + 1601), during, 1, 'no jump when the move comes');
+  assert.equal(head(run + 1600 + 150), 0, 'upright soon after');
+
+  // A fast beat gets a shorter bob, over before the next beat
+  const fast = createGroupMotion(cat, 1);
+  fast.place([{ x: 0, y: 0 }]);
+  fast.beat(T0);
+  fast.beat(T0 + 200);
+  assert.ok(fast.sample(0, T0 + 260).pose.head > tilt / 2, 'still bobs');
+  assert.equal(fast.sample(0, T0 + 399).pose.head, 0, 'upright before the next beat');
+
+  // A figure without a bob is not moved by the beat
+  const plain = createGroupMotion(FIGURES.giraffeAthlete, 1);
+  plain.place([{ x: 0, y: 0 }]);
+  const before = plain.sample(0, T0 + 100).pose;
+  plain.beat(T0);
+  assert.deepEqual(plain.sample(0, T0 + 100).pose, before);
+});
+
+test('the stage passes its beats on to the dancers', () => {
+  const { stage } = makeStage();
+  assert.equal(stage.peek('keys', T0 + 100)[0].pose.head, 0, 'upright before any beat');
+  stage.beat(T0 + 200, true);
+  assert.equal(stage.peek('keys', T0 + 150)[0].pose.head, 0, 'the beat has not come yet');
+  assert.ok(stage.peek('keys', T0 + 320)[0].pose.head > 5, 'the cat swimmers bob on it');
 });
 
 // ---------- Time ----------

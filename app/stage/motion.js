@@ -1,8 +1,8 @@
 // @ts-check
 // How one group of dancers moves over time: hops between places, the step
-// poses, reactions and routines. Everything is worked out from the moves it
-// was given and the time asked about, so the same moves and time always give
-// the same answer.
+// poses, the bob on the beat, reactions and routines. Everything is worked
+// out from the moves and beats it was given and the time asked about, so the
+// same moves, beats and time always give the same answer.
 
 import { makePose, mixPose, addPose } from './pose.js';
 
@@ -21,6 +21,10 @@ const LAND_MS = 120;
 const LAND_SQUASH = 0.08;
 const CUT_MS = 120;                // an interrupted reaction or routine fades out over this
 const WAVE_GAP = 110;              // wave: from one dancer to the next
+export const BOB_MS = 380;         // a bob on the beat: over to one side and back
+export const BOB_GAP_MS = 300;     // a beat only bobs a group that has stood still for this long
+const BOB_OUT = 0.3;               // the share of a bob spent going over
+const BEATS_KEPT = 8;
 
 /** Length of each reaction and routine; for the wave, the part one dancer does. */
 export const ACTION_MS = { stumble: 350, fall: 900, shake: 300, cheer: 700, spin: 600, wave: 450 };
@@ -102,6 +106,9 @@ export function createGroupMotion(figure, size) {
   let prevPose = idle;
   let poseAt = -Infinity;
   let lastMoveAt = -Infinity;
+  let moveBefore = -Infinity;      // the move before the last one
+  /** @type {number[]} The latest beats, oldest first. */
+  let beats = [];
   /** @type {Action[]} */
   let actions = [];
 
@@ -133,6 +140,28 @@ export function createGroupMotion(figure, size) {
     return pose;
   }
 
+  /**
+   * How far over the group is in a bob on the beat, 0 to 1. Only a beat that
+   * falls between moves counts: one that comes while the group is still moving
+   * is let go, and a move that comes in the middle of a bob cuts it short.
+   */
+  function bobAt(t) {
+    if (!figure.bob) return 0;
+    let i = beats.length - 1;
+    while (i >= 0 && beats[i] > t) i--;
+    if (i < 0) return 0;
+    const at = beats[i];
+    const interrupted = at < lastMoveAt;
+    const stoodSince = interrupted ? moveBefore : lastMoveAt;
+    if (at - stoodSince < BOB_GAP_MS) return 0;
+    // A fast beat gets a shorter bob, so that one is over before the next begins.
+    const dur = i > 0 ? Math.min(BOB_MS, (at - beats[i - 1]) * 0.9) : BOB_MS;
+    const u = (t - at) / dur;
+    if (u >= 1) return 0;
+    const over = u < BOB_OUT ? easeOut(u / BOB_OUT) : 1 - easeInOut((u - BOB_OUT) / (1 - BOB_OUT));
+    return interrupted ? over * (1 - clamp01((t - lastMoveAt) / CUT_MS)) : over;
+  }
+
   function cutActions(t) {
     actions = actions.filter((a) => t < a.start + actionLength(a.name, size) && t < a.cutAt + CUT_MS);
     for (const a of actions) a.cutAt = Math.min(a.cutAt, t);
@@ -162,6 +191,7 @@ export function createGroupMotion(figure, size) {
       prevPose = idle;
       poseAt = -Infinity;
       lastMoveAt = -Infinity;
+      moveBefore = -Infinity;
       actions = [];
     },
 
@@ -193,9 +223,20 @@ export function createGroupMotion(figure, size) {
         prevPose = basePose(t);
         poseIndex += 1;
         poseAt = t;
+        moveBefore = lastMoveAt;
         lastMoveAt = t;
         cutActions(t);
       }
+    },
+
+    /**
+     * A beat of the music. Figures with a bob make it on the beats that fall between their moves.
+     * @param {number} t
+     */
+    beat(t) {
+      if (!Number.isFinite(t) || (beats.length && t <= beats[beats.length - 1])) return;
+      beats.push(t);
+      if (beats.length > BEATS_KEPT) beats.shift();
     },
 
     /**
@@ -243,6 +284,7 @@ export function createGroupMotion(figure, size) {
       const landed = (t - hop.start - hop.dur) / LAND_MS;
       if (landed >= 0 && landed < 1 && hop.posed) pose.squash *= 1 - landSquash * Math.sin(Math.PI * landed);
       if (figure.style) figure.style(pose, t - lastMoveAt, t, k);
+      addPose(pose, figure.bob, bobAt(t));
 
       let dx = 0;
       for (const action of actions) {

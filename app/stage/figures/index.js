@@ -33,6 +33,7 @@ import plain from './plain.js';
  * @property {Partial<Pose>} idle               After about 1.5 seconds without a move.
  * @property {Partial<Pose>[]} steps            One per move, taken in turn: the figure's dancing style.
  * @property {Partial<Pose>} [air]              Mixed in while in the air.
+ * @property {Partial<Pose>} [bob]              Added on each beat that falls between moves, and taken away again before the next.
  * @property {number} [hop]                     Hop height, 1 as usual.
  * @property {number} [land]                    How much a landing squashes, 0.08 as usual.
  * @property {number} [blendMs]                 Time to change from one step pose to the next, 60 as usual.

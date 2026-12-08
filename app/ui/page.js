@@ -217,7 +217,7 @@ export function createPage(root, options = {}) {
     if (snap.songId && songSelect.value !== snap.songId) songSelect.value = snap.songId;
     setHidden(songChooser, snap.songs.length < 2);
 
-    groups.update(snap, sounds);
+    groups.update(snap, sounds, started);
     part.update(snap, { started, sounds });
     sections.update(snap);
     // Folded away, the options wait until they are opened.

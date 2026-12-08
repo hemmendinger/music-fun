@@ -1,9 +1,10 @@
 // @ts-check
 // One button per group: its number key, its colour, its name, the name of its
 // sound, and at a glance whether it is chosen, repeating, has nothing to play
-// in this section, or has been played through.
+// in this section, or has been played through. Beside it, a small button for
+// the mouse that starts that group's part repeating, and stops it again.
 
-import { h, setText, setAttr, setClass } from './dom.js';
+import { h, setText, setAttr, setClass, setDisabled } from './dom.js';
 
 /** @typedef {import('../session/snapshot.js').Snapshot} Snapshot */
 /** @typedef {import('../session.js').Session} Session */
@@ -18,7 +19,7 @@ export function createGroupButtons(host) {
     list
   ]);
   let signature = '';
-  /** @type {Map<string, { button: HTMLButtonElement, state: HTMLElement }>} */
+  /** @type {Map<string, { button: HTMLButtonElement, state: HTMLElement, play: HTMLButtonElement }>} */
   let rows = new Map();
 
   /** @param {Snapshot} snap @param {Map<string, string>} sounds */
@@ -42,13 +43,25 @@ export function createGroupButtons(host) {
         state
       ]);
       button.style.setProperty('--group', g.color);
-      rows.set(g.id, { button, state });
-      return button;
+      // Play does not choose the group: the keyboard stays on the one already chosen.
+      const play = h('button', {
+        type: 'button',
+        className: 'group-play',
+        dataset: { group: g.id },
+        on: { click: () => host.run((s) => s.loopButton(g.id)) }
+      });
+      play.style.setProperty('--group', g.color);
+      rows.set(g.id, { button, state, play });
+      return h('div', { className: 'group-row' }, [button, play]);
     }));
   }
 
-  /** @param {Snapshot} snap @param {Map<string, string>} sounds */
-  function update(snap, sounds) {
+  /**
+   * @param {Snapshot} snap
+   * @param {Map<string, string>} sounds
+   * @param {boolean} [started]  False until the sound is on: nothing can be played yet.
+   */
+  function update(snap, sounds, started = true) {
     const next = snap.songId + '|' + snap.groups.map((g) => g.id + '=' + g.label + '=' + g.instrument + '=' + g.color).join(',');
     if (next !== signature) {
       signature = next;
@@ -62,10 +75,21 @@ export function createGroupButtons(host) {
       setClass(row.button, 'resting', g.resting);
       setClass(row.button, 'earned', g.earned);
       setText(row.state, groupState(g));
+      const words = (g.repeating ? 'Stop ' : 'Play ') + g.label;
+      setText(row.play, g.repeating ? '■' : '▶');
+      setAttr(row.play, 'aria-label', words);
+      setAttr(row.play, 'title', words);
+      setClass(row.play, 'playing', g.repeating);
+      setDisabled(row.play, !started || g.resting);
     }
   }
 
-  return { element, update, buttonOf: (id) => rows.get(id)?.button };
+  return {
+    element,
+    update,
+    buttonOf: (id) => rows.get(id)?.button,
+    playButtonOf: (id) => rows.get(id)?.play
+  };
 }
 
 /**

@@ -67,6 +67,39 @@ test('group buttons: number, colour, name, sound, and each state at a glance', (
   assert.equal(groupState(/** @type {any} */ ({ resting: false, repeating: false, inLesson: false, earned: false, progress: { index: 2, total: 4 } })), 'Key 3 of 4');
 });
 
+test('group play buttons: a click starts that group repeating, another stops it, and the chosen group stays', () => {
+  const rig = makeRig();
+  const groups = createGroupButtons(hostFor(rig));
+  const update = (started = true) => groups.update(rig.snap(), SOUNDS, started);
+  update();
+  const play = /** @type {HTMLButtonElement} */ (groups.playButtonOf('lead'));
+  assert.equal(groups.element.querySelectorAll('button.group-play').length, 4, 'one for every group');
+  assert.equal(play.getAttribute('aria-label'), 'Play Lead people');
+  assert.equal(play.disabled, false);
+  assert.equal(/** @type {HTMLButtonElement} */ (groups.playButtonOf('pad')).disabled, true, 'nothing to play here');
+
+  play.click();
+  update();
+  assert.equal(rig.group('lead').repeating, true, 'the click starts its repeat');
+  assert.equal(rig.snap().selected?.id, 'bass', 'the chosen group is still chosen');
+  assert.equal(play.getAttribute('aria-label'), 'Stop Lead people');
+  assert.ok(play.classList.contains('playing'));
+  assert.equal(/** @type {HTMLButtonElement} */ (groups.playButtonOf('bass')).getAttribute('aria-label'), 'Play Bass people', 'the others are untouched');
+
+  /** @type {HTMLButtonElement} */ (groups.playButtonOf('drums')).click();
+  update();
+  assert.ok(rig.group('lead').repeating && rig.group('drums').repeating, 'two groups play together');
+
+  play.click();
+  update();
+  assert.equal(rig.group('lead').repeating, false, 'a second click stops it');
+  assert.equal(rig.group('drums').repeating, true);
+  assert.equal(play.getAttribute('aria-label'), 'Play Lead people');
+
+  update(false);
+  assert.equal(play.disabled, true, 'before Start nothing can be played');
+});
+
 test('the part: a heading, numbered boxes with key names, and the next one marked as keys are played', () => {
   const { rig, panel, update } = partRig();
   assert.equal(panel.parts.heading.textContent, 'Bass people · Bass · A');

@@ -248,6 +248,10 @@ button.group {
   text-align: left;
   padding: 6px 10px;
 }
+.group-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: stretch; }
+button.group-play { --group: var(--accent); min-width: 44px; padding: 6px 10px; font-size: 1rem; line-height: 1; }
+button.group-play.playing { background: var(--group); border-color: var(--group); color: #0f1115; }
+button.group-play.playing:hover:not(:disabled) { background: var(--group); filter: brightness(1.15); }
 button.group .swatch { width: 6px; height: 30px; border-radius: 3px; background: var(--group); }
 .group-words { display: grid; line-height: 1.2; }
 .group-name { font-weight: 600; }

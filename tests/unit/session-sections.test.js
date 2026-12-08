@@ -54,8 +54,8 @@ test('with the clock running, the change waits for the bar line; the same part c
 });
 
 /** Lead played through in section a, and its repeat started from the button. */
-function leadRepeating(earnB) {
-  const rig = makeRig({ options: { loopRule: 'manual' } });
+function leadRepeating(earnB, sectionCarry = 'always') {
+  const rig = makeRig({ options: { loopRule: 'manual', sectionCarry } });
   rig.session.selectGroup('lead');
   if (earnB) {
     rig.session.selectSection('b');
@@ -71,9 +71,21 @@ function leadRepeating(earnB) {
   return rig;
 }
 
-test('a part the player has earned in the new section carries on at the bar line', () => {
-  const rig = leadRepeating(true);
-  // The clock started at 11.1 s, so the next bar line is at 13.1 s.
+test('a repeating part carries on at the bar line with its part for the new section, played before or not', () => {
+  for (const earnB of [true, false]) {
+    const rig = leadRepeating(earnB);
+    // The clock started at 11.1 s, so the next bar line is at 13.1 s.
+    rig.runTo(15.2);
+    assert.equal(rig.snap().sections[1].current, true);
+    assert.equal(rig.group('lead').repeating, true);
+    const after = rounded(rig.plays('lead').filter((p) => p.when > 13.05));
+    assert.deepEqual(after, [[67, 13.1], [69, 13.6], [67, 15.1]]);
+    assert.deepEqual(rig.session.faults(), []);
+  }
+});
+
+test('with sectionCarry "earned", a part the player has earned in the new section carries on at the bar line', () => {
+  const rig = leadRepeating(true, 'earned');
   rig.runTo(15.2);
   assert.equal(rig.snap().sections[1].current, true);
   assert.equal(rig.group('lead').repeating, true);
@@ -81,8 +93,8 @@ test('a part the player has earned in the new section carries on at the bar line
   assert.deepEqual(after, [[67, 13.1], [69, 13.6], [67, 15.1]]);
 });
 
-test('a part the player has not earned stops at the bar line, and the clock with it', () => {
-  const rig = leadRepeating(false);
+test('with sectionCarry "earned", a part the player has not earned stops at the bar line, and the clock with it', () => {
+  const rig = leadRepeating(false, 'earned');
   rig.runTo(13.05);
   assert.equal(rig.group('lead').repeating, true);
   rig.runTo(13.2);
@@ -102,8 +114,10 @@ test('a second choice before the bar line replaces the first; choosing the curre
   assert.deepEqual(rig.snap().sections.map((s) => s.waiting), [false, false, true]);
   rig.runTo(14.1);
   assert.equal(rig.snap().sections[2].current, true);
-  assert.equal(rig.group('bass').repeating, false, 'the bass part in C is new to the player');
-  assert.equal(rig.snap().clock.running, false);
+  assert.equal(rig.group('bass').repeating, true);
+  assert.ok(rig.plays('bass').some((p) => near(p.when, 14) && p.note === 41), 'the bass carries on with its part C');
+  assert.ok(!rig.plays('bass').some((p) => p.when > 14 - 1e-9 && p.note === 45), 'and no longer plays part A');
+  assert.equal(rig.snap().clock.running, true);
 
   const again = makeRig();
   again.playRows(bassRows(10));

@@ -169,10 +169,16 @@ export function clockParts(ctx) {
     }
   }
 
-  /** The part a repeat carries on with in a section, or null when it stops there. */
+  /**
+   * The part a repeat carries on with in a section, or null when it stops there.
+   * It stops where the group rests. With the option sectionCarry set to 'earned'
+   * it also stops at a part the player has not played through.
+   */
   function carriedPart(g, id) {
     const next = ctx.song ? partOf(ctx.song, g.id, id) : null;
-    return next && (next === g.part || g.earned.has(next)) ? next : null;
+    if (!next) return null;
+    if (ctx.options.sectionCarry !== 'earned') return next;
+    return next === g.part || g.earned.has(next) ? next : null;
   }
 
   function applySection(id) {

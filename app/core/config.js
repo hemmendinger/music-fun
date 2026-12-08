@@ -10,6 +10,7 @@ export const DEFAULTS = Object.freeze({
   movementRule: 'pitch',
   loopRule: 'finishToggles',
   loopEntry: 'nextBar',
+  sectionCarry: 'always',
   wrongNote: 'random',
   celebrate: 'cheer',
   hints: true,
@@ -75,6 +76,15 @@ export const OPTION_INFO = {
     choices: [
       { value: 'nextBar', label: 'At the start of the next bar' },
       { value: 'nextStep', label: 'At once, on the next small step' }
+    ]
+  },
+  sectionCarry: {
+    label: 'When the section changes',
+    help: 'Whether every part that is repeating carries on with its part for the new section, or only the parts you have played through.',
+    kind: 'choice',
+    choices: [
+      { value: 'always', label: 'Every repeating part carries on' },
+      { value: 'earned', label: 'Only parts you have played through carry on' }
     ]
   },
   wrongNote: {

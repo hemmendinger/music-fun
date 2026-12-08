@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIDI check</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1115;
+    --panel: #181b21;
+    --line: #2b303a;
+    --text: #e9ebef;
+    --dim: #9ba4b3;
+    --accent: #7cc4ff;
+    --good: #6fdc8c;
+    --bad: #ff9a9a;
+    --warn: #ffd479;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; display: grid; gap: 16px; }
+  header h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  header p { margin: 0; color: var(--dim); }
+  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 800px) { .columns { grid-template-columns: 1fr; } }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    min-width: 0;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  ol { margin: 0; padding-left: 1.3em; }
+  ol li { margin-bottom: 6px; }
+  .note { color: var(--dim); font-size: 0.9rem; margin: 10px 0 0; }
+  button {
+    font: inherit;
+    color: var(--text);
+    background: #2a3140;
+    border: 1px solid #3a4354;
+    border-radius: 8px;
+    padding: 8px 16px;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { background: #343d50; }
+  button:disabled { opacity: 0.6; cursor: default; }
+  button.primary {
+    background: #1f6fb5;
+    border-color: #2b82cf;
+    font-weight: 600;
+    font-size: 1.05rem;
+    padding: 10px 22px;
+  }
+  button.primary:hover:not(:disabled) { background: #2a7fc8; }
+  #status {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border-left: 4px solid var(--accent);
+    background: #141a22;
+  }
+  #status.good { border-left-color: var(--good); }
+  #status.warn { border-left-color: var(--warn); }
+  #status.bad { border-left-color: var(--bad); }
+  #status p { margin: 0 0 6px; }
+  #status p:first-child { font-weight: 600; }
+  #status p:last-child { margin-bottom: 0; }
+  .devicesHead { margin-top: 18px; }
+  #devices { list-style: none; margin: 0; padding: 0; }
+  #devices li { padding: 4px 0; }
+  #devices .details { color: var(--dim); margin-left: 8px; font-size: 0.9rem; }
+  #lastKey { display: flex; align-items: baseline; gap: 24px; flex-wrap: wrap; }
+  #lastNote { font-size: 5rem; font-weight: 700; line-height: 1; min-width: 2.6ch; color: var(--good); }
+  #lastKey.empty #lastNote, #lastKey.released #lastNote { color: var(--dim); }
+  #lastDetail { font-size: 1.15rem; color: var(--dim); }
+  .logHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .logHead h2 { margin: 0; }
+  .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #copyNote { color: var(--dim); font-size: 0.9rem; }
+  .tableWrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+  th, td { text-align: left; padding: 5px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  .mono { font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
+  tr.system td { color: var(--dim); font-style: italic; }
+  tr.noteon td.meaning { color: var(--good); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>MIDI check</h1>
+    <p>Shows whether Chrome on this computer receives your MIDI keyboard, and exactly what the keyboard sends.</p>
+  </header>
+
+  <div class="columns">
+    <section aria-labelledby="h-steps">
+      <h2 id="h-steps">Before you start</h2>
+      <ol>
+        <li>Plug the AKM322 into a USB port on the computer itself, not a hub. It takes its power from USB, so it is on as soon as it is plugged in.</li>
+        <li>Give Windows a few seconds to set it up. No driver is needed.</li>
+        <li>If the RESET button is lit, press it. That clears any octave shift and turns off ARP, VEL and CHORD.</li>
+        <li>Close other music software, which can hold the keyboard so that Chrome receives nothing.</li>
+        <li>Click Start, and choose Allow when Chrome asks about MIDI devices.</li>
+      </ol>
+      <p class="note">If the keyboard behaves oddly, press SET, PLAY and REC together to restore its factory settings. The panel lights flicker to confirm.</p>
+    </section>
+
+    <section aria-labelledby="h-listen">
+      <h2 id="h-listen">Listen</h2>
+      <button id="start" class="primary" type="button">Start</button>
+      <div id="status" role="status" aria-live="polite"></div>
+      <h2 id="h-devices" class="devicesHead">MIDI devices</h2>
+      <ul id="devices" aria-labelledby="h-devices"></ul>
+    </section>
+  </div>
+
+  <section aria-labelledby="h-last">
+    <h2 id="h-last">Last key</h2>
+    <div id="lastKey" class="empty">
+      <div id="lastNote">&ndash;</div>
+      <div id="lastDetail">No key pressed yet.</div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-log">
+    <div class="logHead">
+      <h2 id="h-log">Messages (newest first, last 50)</h2>
+      <div class="actions">
+        <button id="copy" type="button">Copy log</button>
+        <button id="clear" type="button">Clear</button>
+        <span id="copyNote" role="status" aria-live="polite"></span>
+      </div>
+    </div>
+    <p id="flood" class="note" hidden></p>
+    <div class="tableWrap">
+      <table>
+        <thead>
+          <tr><th class="mono">Time (s)</th><th>Device</th><th class="mono">Bytes</th><th>Meaning</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="emptyLog" class="note">Nothing received yet.</p>
+    <p class="note">Note names use C4 for note 60 (middle C). Strength is the MIDI velocity, from 1 to 127. Copy log copies everything received, up to the last 2000 messages, oldest first.</p>
+  </section>
+</main>
+
+<script>
+'use strict';
+
+// ---------- Decoding: raw MIDI bytes to plain meaning ----------
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+const CONTROLLER_NAMES = {
+  1: 'Mod wheel',
+  7: 'Volume',
+  10: 'Pan',
+  11: 'Expression',
+  64: 'Sustain pedal',
+  91: 'Reverb',
+  93: 'Chorus',
+  120: 'All sound off',
+  121: 'Reset all controllers',
+  123: 'All notes off'
+};
+
+const SYSTEM_NAMES = {
+  0xF0: 'System exclusive',
+  0xF1: 'Time code quarter frame',
+  0xF2: 'Song position',
+  0xF3: 'Song select',
+  0xF6: 'Tune request',
+  0xF8: 'Clock',
+  0xFA: 'Start',
+  0xFB: 'Continue',
+  0xFC: 'Stop',
+  0xFE: 'Active sensing',
+  0xFF: 'System reset'
+};
+
+function noteName(n) {
+  return NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 1);
+}
+
+function hex(bytes) {
+  return Array.from(bytes, (b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+}
+
+// Returns { kind, text } plus, where they apply: channel, note, velocity,
+// and coalesce (a key for runs of the same continuous control).
+function decodeMessage(bytes) {
+  const status = bytes[0];
+  const d1 = bytes[1];
+  const d2 = bytes[2];
+  if (status === undefined) return { kind: 'other', text: 'Empty message' };
+  if (status < 0x80) return { kind: 'other', text: 'Data bytes without a status byte' };
+  if (status >= 0xF0) {
+    return {
+      kind: 'other',
+      text: SYSTEM_NAMES[status] || 'System message',
+      timing: status === 0xF8 ? 'clock' : status === 0xFE ? 'sensing' : null
+    };
+  }
+  const type = status & 0xF0;
+  const channel = (status & 0x0F) + 1;
+  const ch = '  (channel ' + channel + ')';
+  switch (type) {
+    case 0x90:
+      if (d2 === 0) {
+        return {
+          kind: 'noteoff', channel, note: d1, velocity: 0,
+          text: 'Note off  ' + noteName(d1) + ' (' + d1 + ')  sent as note-on with strength 0' + ch
+        };
+      }
+      return {
+        kind: 'noteon', channel, note: d1, velocity: d2,
+        text: 'Note on   ' + noteName(d1) + ' (' + d1 + ')  strength ' + d2 + ch
+      };
+    case 0x80:
+      return {
+        kind: 'noteoff', channel, note: d1, velocity: d2,
+        text: 'Note off  ' + noteName(d1) + ' (' + d1 + ')  release strength ' + d2 + ch
+      };
+    case 0xA0:
+      return {
+        kind: 'other', channel, coalesce: 'A0:' + channel + ':' + d1,
+        text: 'Key pressure  ' + noteName(d1) + ' (' + d1 + ')  value ' + d2 + ch
+      };
+    case 0xB0: {
+      const name = CONTROLLER_NAMES[d1];
+      let text = (name ? name + ' (controller ' + d1 + ')' : 'Controller ' + d1) + '  value ' + d2;
+      if (d1 === 64) text += d2 >= 64 ? ', pedal down' : ', pedal up';
+      return { kind: 'other', channel, coalesce: 'B0:' + channel + ':' + d1, text: text + ch };
+    }
+    case 0xC0:
+      return { kind: 'other', channel, text: 'Program change  ' + d1 + ch };
+    case 0xD0:
+      return { kind: 'other', channel, coalesce: 'D0:' + channel, text: 'Channel pressure  value ' + d1 + ch };
+    case 0xE0: {
+      const bend = (d1 | (d2 << 7)) - 8192;
+      const shown = bend === 0 ? 'centre' : (bend > 0 ? '+' : '') + bend;
+      return { kind: 'other', channel, coalesce: 'E0:' + channel, text: 'Pitch wheel  ' + shown + ch };
+    }
+    default:
+      return { kind: 'other', text: 'Unrecognised message' };
+  }
+}
+
+// ---------- Page state ----------
+
+const MAX_ROWS = 50;
+const MAX_ENTRIES = 2000;
+
+const el = (id) => document.getElementById(id);
+const startButton = el('start');
+const statusBox = el('status');
+const deviceList = el('devices');
+const lastKeyBox = el('lastKey');
+const lastNote = el('lastNote');
+const lastDetail = el('lastDetail');
+const rows = el('rows');
+const emptyLog = el('emptyLog');
+const floodNote = el('flood');
+const copyNote = el('copyNote');
+
+let access = null;        // the MIDIAccess object once Chrome grants it
+let started = false;
+let startTime = 0;
+let passed = false;       // a press and its release have both been seen
+let receivedAny = false;
+let lastDevice = '';
+let newestRow = null;     // { key, tr, count } for the row at the top of the table
+
+const attached = new Map();    // input id -> input we are listening to
+const lastState = new Map();   // input id -> last seen 'connected' / 'disconnected'
+const openErrors = new Map();  // input id -> why it would not open
+const held = new Map();        // keys currently down: 'inputId|channel|note'
+const entries = [];            // everything received, oldest first
+const timing = { clock: 0, sensing: 0 };
+
+const DENIED_HELP = [
+  'Chrome is blocking MIDI for this page.',
+  'Click the icon at the left of the address bar, open Site settings, set MIDI devices to Allow, then reload this page.',
+  'If this page is showing inside a preview pane, open it in a normal Chrome tab instead.'
+];
+
+function deviceName(input) {
+  return input && input.name ? input.name : 'Unknown device';
+}
+
+function now() {
+  return (performance.now() - startTime) / 1000;
+}
+
+function setStatus(kind, lines) {
+  statusBox.className = kind;
+  statusBox.replaceChildren(...lines.map((text) => {
+    const p = document.createElement('p');
+    p.textContent = text;
+    return p;
+  }));
+}
+
+// ---------- The log ----------
+
+function addRow(entry, coalesceKey) {
+  emptyLog.hidden = true;
+  if (coalesceKey && newestRow && newestRow.key === coalesceKey) {
+    newestRow.count += 1;
+    const cells = newestRow.tr.cells;
+    cells[0].textContent = entry.t.toFixed(3);
+    cells[2].textContent = entry.hex;
+    cells[3].textContent = entry.text + '  (' + newestRow.count + ' in a row)';
+    return;
+  }
+  const tr = document.createElement('tr');
+  tr.className = entry.kind;
+  const cells = [
+    [entry.t.toFixed(3), 'mono'],
+    [entry.device, ''],
+    [entry.hex, 'mono'],
+    [entry.text, 'meaning']
+  ];
+  for (const [text, cls] of cells) {
+    const td = document.createElement('td');
+    td.textContent = text;
+    if (cls) td.className = cls;
+    tr.appendChild(td);
+  }
+  rows.insertBefore(tr, rows.firstChild);
+  while (rows.rows.length > MAX_ROWS) rows.deleteRow(-1);
+  newestRow = { key: coalesceKey || null, tr, count: 1 };
+}
+
+function record(entry, coalesceKey) {
+  entries.push(entry);
+  if (entries.length > MAX_ENTRIES) entries.shift();
+  addRow(entry, coalesceKey);
+}
+
+function recordDeviceNote(input, text) {
+  record({ t: now(), device: deviceName(input), hex: '', text, kind: 'system' }, null);
+}
+
+function showTiming() {
+  floodNote.hidden = false;
+  floodNote.textContent = 'Also receiving timing messages (clock ×' + timing.clock +
+    ', active sensing ×' + timing.sensing + '). These are counted, not listed.';
+}
+
+function showLastKey(info, name, down) {
+  lastKeyBox.className = down ? 'down' : 'released';
+  lastNote.textContent = noteName(info.note);
+  lastDetail.textContent = down
+    ? 'strength ' + info.velocity + ' of 127 · held · ' + name + ' · channel ' + info.channel
+    : 'released · ' + name + ' · channel ' + info.channel;
+}
+
+// ---------- Incoming MIDI ----------
+
+function handleMessage(event) {
+  const bytes = event.data;
+  if (!bytes || !bytes.length) return;
+  const input = event.target;
+  const info = decodeMessage(bytes);
+  if (info.timing) {
+    timing[info.timing] += 1;
+    showTiming();
+    return;
+  }
+  const name = deviceName(input);
+  const inputId = input && input.id ? input.id : name;
+  receivedAny = true;
+  lastDevice = name;
+  record({
+    t: (event.timeStamp - startTime) / 1000,
+    device: name,
+    hex: hex(bytes),
+    text: info.text,
+    kind: info.kind
+  }, info.coalesce ? inputId + '|' + info.coalesce : null);
+
+  if (info.kind === 'noteon') {
+    held.set(inputId + '|' + info.channel + '|' + info.note, true);
+    showLastKey(info, name, true);
+  } else if (info.kind === 'noteoff') {
+    const wasHeld = held.delete(inputId + '|' + info.channel + '|' + info.note);
+    showLastKey(info, name, false);
+    if (wasHeld) passed = true;
+  }
+  updateListeningStatus();
+}
+
+// ---------- Devices: one listener per input, across unplugging and replugging ----------
+
+function forgetHeld(inputId) {
+  for (const key of held.keys()) {
+    if (key.startsWith(inputId + '|')) held.delete(key);
+  }
+}
+
+function refreshInputs() {
+  if (!access) return;
+  const seen = new Set();
+  access.inputs.forEach((input) => {
+    seen.add(input.id);
+    const previous = lastState.get(input.id);
+    if (input.state === 'connected') {
+      if (!attached.has(input.id)) {
+        attached.set(input.id, input);
+        openErrors.delete(input.id);
+        // Assigning (not adding) the handler means an input can never have two.
+        input.onmidimessage = handleMessage;
+        input.open().catch((err) => {
+          openErrors.set(input.id, err && err.message ? err.message : 'could not be opened');
+          renderDevices();
+          updateListeningStatus();
+        });
+      }
+      if (previous !== 'connected') recordDeviceNote(input, 'Device connected');
+    } else {
+      if (attached.has(input.id)) {
+        input.onmidimessage = null;
+        attached.delete(input.id);
+      }
+      if (previous === 'connected') {
+        recordDeviceNote(input, 'Device disconnected');
+        forgetHeld(input.id);
+      }
+    }
+    lastState.set(input.id, input.state);
+  });
+  // Inputs that have gone from Chrome's list altogether.
+  for (const [id, input] of attached) {
+    if (seen.has(id)) continue;
+    input.onmidimessage = null;
+    attached.delete(id);
+    if (lastState.get(id) === 'connected') {
+      recordDeviceNote(input, 'Device disconnected');
+      forgetHeld(id);
+    }
+    lastState.set(id, 'disconnected');
+  }
+  renderDevices();
+  updateListeningStatus();
+}
+
+function renderDevices() {
+  deviceList.replaceChildren();
+  const addLine = (text) => {
+    const li = document.createElement('li');
+    li.textContent = text;
+    deviceList.appendChild(li);
+  };
+  if (!access) {
+    addLine('Click Start to look for MIDI devices.');
+    return;
+  }
+  let count = 0;
+  access.inputs.forEach((input) => {
+    count += 1;
+    const li = document.createElement('li');
+    const strong = document.createElement('strong');
+    strong.textContent = deviceName(input);
+    const details = document.createElement('span');
+    details.className = 'details';
+    details.textContent = [
+      input.manufacturer || null,
+      input.state === 'connected' ? 'connected' : 'disconnected',
+      openErrors.has(input.id) ? 'could not be opened' : null
+    ].filter(Boolean).join(' · ');
+    li.append(strong, details);
+    deviceList.appendChild(li);
+  });
+  if (!count) addLine('None found.');
+}
+
+function updateListeningStatus() {
+  if (!access) return;
+  const connected = [...attached.values()];
+  const failed = connected.filter((input) => openErrors.has(input.id));
+  if (passed) {
+    setStatus('good', [
+      'Press and release received from ' + lastDevice + '. MIDI works on this computer.',
+      'Keep going if you like: wheels, knobs and buttons all show up in the list below.'
+    ]);
+  } else if (!connected.length) {
+    setStatus('warn', [
+      'Chrome allowed MIDI, but no MIDI device is connected.',
+      'Plug in the AKM322. It will appear here by itself.'
+    ]);
+  } else if (failed.length) {
+    setStatus('bad', [
+      deviceName(failed[0]) + ' is listed but could not be opened.',
+      'Another program may be holding it. Close other music software, then unplug the keyboard and plug it back in.'
+    ]);
+  } else if (receivedAny) {
+    setStatus('info', [
+      'Receiving MIDI from ' + lastDevice + '.',
+      'Press and release a key to finish the check.'
+    ]);
+  } else {
+    setStatus('info', [
+      'Listening to ' + connected.map(deviceName).join(', ') + '.',
+      'Press and release a key on the keyboard.'
+    ]);
+  }
+}
+
+// ---------- Start ----------
+
+function explainFailure(err) {
+  const name = err && err.name ? err.name : '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    setStatus('bad', DENIED_HELP);
+  } else if (name === 'NotSupportedError') {
+    setStatus('bad', ['This computer reports that MIDI is not available to the browser.']);
+  } else {
+    const detail = err && err.message ? err.message : 'no details given';
+    setStatus('bad', ['Could not get MIDI access.', (name || 'Error') + ': ' + detail]);
+  }
+}
+
+async function start() {
+  started = true;
+  startButton.disabled = true;
+  setStatus('info', ['Waiting for your answer to Chrome’s question about MIDI devices…']);
+  try {
+    access = await navigator.requestMIDIAccess({ sysex: false });
+  } catch (err) {
+    startButton.disabled = false;
+    explainFailure(err);
+    return;
+  }
+  startTime = performance.now();
+  startButton.textContent = 'Listening';
+  access.onstatechange = refreshInputs;
+  refreshInputs();
+}
+
+// ---------- Copy and clear ----------
+
+function buildLogText() {
+  const lines = ['music-fun MIDI check log', 'Browser: ' + navigator.userAgent];
+  const devices = [];
+  if (access) {
+    access.inputs.forEach((input) => {
+      devices.push(deviceName(input) +
+        (input.manufacturer ? ' (' + input.manufacturer + ')' : '') + ' [' + input.state + ']');
+    });
+  }
+  lines.push('Devices: ' + (devices.join('; ') || 'none'));
+  if (timing.clock || timing.sensing) {
+    lines.push('Timing messages not listed: clock x' + timing.clock + ', active sensing x' + timing.sensing);
+  }
+  lines.push('', 'time_s\tdevice\tbytes\tmeaning');
+  for (const entry of entries) {
+    lines.push([entry.t.toFixed(3), entry.device, entry.hex || '-', entry.text].join('\t'));
+  }
+  return lines.join('\n');
+}
+
+function fallbackCopy(text) {
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+  area.remove();
+  return ok;
+}
+
+async function copyLog() {
+  const text = buildLogText();
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch (err) {
+    ok = fallbackCopy(text);
+  }
+  copyNote.textContent = ok
+    ? 'Copied ' + entries.length + (entries.length === 1 ? ' message.' : ' messages.')
+    : 'Copy failed. Select the rows and copy them by hand.';
+}
+
+function clearLog() {
+  entries.length = 0;
+  rows.replaceChildren();
+  newestRow = null;
+  emptyLog.hidden = false;
+  floodNote.hidden = true;
+  timing.clock = 0;
+  timing.sensing = 0;
+  copyNote.textContent = '';
+}
+
+// ---------- Set up ----------
+
+function init() {
+  startButton.addEventListener('click', start);
+  el('copy').addEventListener('click', copyLog);
+  el('clear').addEventListener('click', clearLog);
+  renderDevices();
+
+  if (!navigator.requestMIDIAccess) {
+    startButton.disabled = true;
+    setStatus('bad', ['This browser has no Web MIDI.', 'Open this page in Chrome or Edge.']);
+    return;
+  }
+
+  const lines = ['Click Start to let this page listen for MIDI.'];
+  if (location.protocol === 'file:') {
+    lines.push('This page was opened as a file. Open http://127.0.0.1:8000/tools/midi-check.html instead, so that Chrome remembers your answer.');
+  }
+  setStatus('info', lines);
+
+  if (navigator.permissions && navigator.permissions.query) {
+    navigator.permissions.query({ name: 'midi' }).then((permission) => {
+      if (started) return;
+      if (permission.state === 'denied') {
+        setStatus('bad', DENIED_HELP);
+      } else if (permission.state === 'granted') {
+        setStatus('info', ['Chrome already allows MIDI for this page.', 'Click Start to begin listening.']);
+      }
+    }, () => {});
+  }
+}
+
+init();
+</script>
+</body>
+</html>

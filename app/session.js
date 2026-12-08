@@ -236,6 +236,7 @@ export function createSession(args) {
     stopLesson: entry('stopLesson', ctx.endLesson),
     lessonAgain: entry('lessonAgain', ctx.lessonAgain),
     lessonSkip: entry('lessonSkip', ctx.lessonSkip),
+    playAll: entry('playAll', ctx.startAllRepeats),
     stopLoops: entry('stopLoops', ctx.stopAllRepeats),
     panic: entry('panic', panic),
     setOption: entry('setOption', ctx.setOption),

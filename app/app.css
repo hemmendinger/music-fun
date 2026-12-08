@@ -248,6 +248,11 @@ button.group {
   text-align: left;
   padding: 6px 10px;
 }
+.groups-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.groups-top h2 { margin: 0; }
+button.play-all { padding: 4px 10px; font-size: 0.85rem; line-height: 1.2; white-space: nowrap; }
+button.play-all.playing { background: var(--accent); border-color: var(--accent); color: #0f1115; }
+button.play-all.playing:hover:not(:disabled) { background: var(--accent); filter: brightness(1.15); }
 .group-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: stretch; }
 button.group-play { --group: var(--accent); min-width: 44px; padding: 6px 10px; font-size: 1rem; line-height: 1; }
 button.group-play.playing { background: var(--group); border-color: var(--group); color: #0f1115; }

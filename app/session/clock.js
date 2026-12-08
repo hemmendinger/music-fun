@@ -12,15 +12,20 @@ import { find, lessonOn, steps, pitchesOf, freshFollow, LOOKAHEAD, BUTTON_LEAD, 
 /** @param {any} ctx  The session's context (see Context in context.js). */
 export function clockParts(ctx) {
   /**
+   * Hands a group's repeat to the scheduler, without yet playing anything.
    * @param {GroupState} g
    * @param {{ lastKeyMs: number, lastAt: number } | null} after  The player's last key, when they just finished.
+   * @param {number | null} together  The step another group was just given, to start on it too.
+   * @returns {number | null}  The step it starts on; null when there was nothing to start.
    */
-  function startRepeat(g, after) {
+  function queueRepeat(g, after, together) {
     const { transport, now } = ctx;
-    if (!ctx.song || !g.part || g.repeating) return;
+    if (!ctx.song || !g.part || g.repeating) return null;
     const loop = loopOf(g.part, steps(ctx, g.part));
     let fromStep;
-    if (!transport.running) {
+    if (together !== null && transport.running) {
+      fromStep = together;
+    } else if (!transport.running) {
       if (after) {
         // The player's last key sits exactly on the step of the part's last moment.
         transport.start(alignOrigin(now.toAudio(after.lastKeyMs), after.lastAt, transport.stepSeconds));
@@ -38,8 +43,35 @@ export function clockParts(ctx) {
     g.repeating = true;
     g.lastLoopStep = null;
     ctx.stage.setGroupState(g.id, { looping: true });
+    return fromStep;
+  }
+
+  /**
+   * @param {GroupState} g
+   * @param {{ lastKeyMs: number, lastAt: number } | null} after  The player's last key, when they just finished.
+   */
+  function startRepeat(g, after) {
+    if (queueRepeat(g, after, null) === null) return;
     if (ctx.pending) queueSectionChange();
-    ctx.scheduler.advance(now.audio);
+    ctx.scheduler.advance(ctx.now.audio);
+  }
+
+  /**
+   * Starts every group that has something to play and is not repeating yet.
+   * They all start on the same step, so their first notes sound together.
+   */
+  function startAllRepeats() {
+    /** @type {number | null} */
+    let step = null;
+    for (const g of ctx.groups) {
+      if (!g.part || g.repeating) continue;
+      if (lessonOn(ctx, g)) ctx.endLesson();
+      const at = queueRepeat(g, null, step);
+      if (at !== null) step = at;
+    }
+    if (step === null) return;
+    if (ctx.pending) queueSectionChange();
+    ctx.scheduler.advance(ctx.now.audio);
   }
 
   /** Stops one group's repeat from the next step; the last one stops the clock. @param {GroupState} g */
@@ -174,5 +206,5 @@ export function clockParts(ctx) {
     }
   }
 
-  return { startRepeat, stopRepeat, stopAllRepeats, loopNote, loopBeat, selectSection, tickClock };
+  return { startRepeat, startAllRepeats, stopRepeat, stopAllRepeats, loopNote, loopBeat, selectSection, tickClock };
 }

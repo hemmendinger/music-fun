@@ -17,8 +17,19 @@ import { h, setText, setAttr, setClass, setDisabled } from './dom.js';
  */
 export function createGroupButtons(host) {
   const list = h('div', { className: 'group-list', attrs: { role: 'group', 'aria-label': 'Groups' } });
+  // Above the play buttons: starts every group together, and stops them all once they all play.
+  const playAll = h('button', {
+    type: 'button',
+    className: 'play-all',
+    on: {
+      click: () => host.run((s) => {
+        if (allPlaying(s.snapshot())) s.stopLoops();
+        else s.playAll();
+      })
+    }
+  });
   const element = h('section', { className: 'panel groups-panel' }, [
-    h('h2', { text: 'Groups (number keys)' }),
+    h('div', { className: 'groups-top' }, [h('h2', { text: 'Groups (number keys)' }), playAll]),
     list
   ]);
   let signature = '';
@@ -90,14 +101,31 @@ export function createGroupButtons(host) {
       setClass(row.play, 'playing', g.repeating);
       setDisabled(row.play, !started || g.resting);
     }
+    const all = allPlaying(snap);
+    const allWords = all ? 'Stop all groups' : 'Play all groups';
+    setText(playAll, all ? '■ All' : '▶ All');
+    setAttr(playAll, 'aria-label', allWords);
+    setAttr(playAll, 'title', allWords);
+    setClass(playAll, 'playing', all);
+    setDisabled(playAll, !started || !snap.groups.some((g) => !g.resting));
   }
 
   return {
     element,
     update,
+    playAll,
     buttonOf: (id) => rows.get(id)?.button,
     playButtonOf: (id) => rows.get(id)?.play
   };
+}
+
+/**
+ * True when every group with something to play here is repeating.
+ * @param {Snapshot} snap
+ */
+export function allPlaying(snap) {
+  const playable = snap.groups.filter((g) => !g.resting);
+  return playable.length > 0 && playable.every((g) => g.repeating);
 }
 
 /**

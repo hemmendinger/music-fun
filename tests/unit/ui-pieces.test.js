@@ -100,6 +100,48 @@ test('group play buttons: a click starts that group repeating, another stops it,
   assert.equal(play.disabled, true, 'before Start nothing can be played');
 });
 
+test('play all: one click starts every group with something to play on the same step, and then stops them all', () => {
+  const rig = makeRig();
+  const groups = createGroupButtons(hostFor(rig));
+  const update = (started = true) => groups.update(rig.snap(), SOUNDS, started);
+  update(false);
+  const all = groups.playAll;
+  assert.equal(all.disabled, true, 'before Start nothing can be played');
+  update();
+  assert.equal(all.disabled, false);
+  assert.equal(all.getAttribute('aria-label'), 'Play all groups');
+
+  all.click();
+  update();
+  assert.deepEqual(['bass', 'lead', 'drums', 'pad'].map((id) => rig.group(id).repeating), [true, true, true, false],
+    'every group but the one with nothing to play here');
+  assert.equal(rig.snap().selected?.id, 'bass', 'the chosen group is still chosen');
+  assert.equal(all.getAttribute('aria-label'), 'Stop all groups');
+  assert.ok(all.classList.contains('playing'));
+  rig.runTo(10.4);
+  const firsts = ['bass', 'lead', 'drums'].map((name) => rig.plays(name)[0].when);
+  assert.ok(firsts.every((when) => Math.abs(when - firsts[0]) < 1e-9), 'their first notes sound at the same moment');
+
+  // One group stopped by its own button: Play all starts it again, on a bar line.
+  /** @type {HTMLButtonElement} */ (groups.playButtonOf('lead')).click();
+  update();
+  assert.equal(all.getAttribute('aria-label'), 'Play all groups');
+  const before = rig.plays('lead').length;
+  all.click();
+  update();
+  assert.equal(rig.group('lead').repeating, true);
+  rig.runTo(13);
+  const again = rig.plays('lead')[before].when;
+  const bars = (again - firsts[0]) / 2;
+  assert.ok(Math.abs(bars - Math.round(bars)) < 1e-9, 'it joins the others on a bar line');
+
+  all.click();
+  update();
+  assert.deepEqual(['bass', 'lead', 'drums'].map((id) => rig.group(id).repeating), [false, false, false], 'a click while all play stops them all');
+  assert.equal(rig.snap().clock.running, false);
+  assert.equal(all.getAttribute('aria-label'), 'Play all groups');
+});
+
 test('the part: a heading, numbered boxes with key names, and the next one marked as keys are played', () => {
   const { rig, panel, update } = partRig();
   assert.equal(panel.parts.heading.textContent, 'Bass people · Bass · A');

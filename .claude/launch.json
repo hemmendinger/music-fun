@@ -2,9 +2,9 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "midi-check",
+      "name": "music-fun",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8000", "--bind", "127.0.0.1"],
+      "runtimeArgs": ["tools/serve.py", "8000"],
       "port": 8000,
       "url": "http://127.0.0.1:8000"
     }

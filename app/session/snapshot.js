@@ -36,6 +36,8 @@ const copyMoments = (moments) => moments.map((moment) => ({ at: moment.at, notes
  * @property {Record<string, any>} options
  * @property {string | null} preset
  * @property {boolean} finale
+ * @property {boolean} freePlay  No part is followed: nothing is asked for and no key is wrong.
+ *   Then `earned` is false for every group, and the chosen group's `next` is -1 and its `wanted` empty.
  */
 
 /**
@@ -67,7 +69,7 @@ export function buildSnapshot(s) {
       selected: g.id === s.selectedId,
       repeating: g.repeating,
       resting: !g.part,
-      earned: !!g.part && g.earned.has(g.part),
+      earned: !s.freePlay && !!g.part && g.earned.has(g.part),
       inLesson: !!s.lesson && s.lesson.groupId === g.id,
       progress: progress(g.follow)
     })),
@@ -77,7 +79,8 @@ export function buildSnapshot(s) {
     preview: previewView(s),
     options: JSON.parse(JSON.stringify(s.options)),
     preset: s.preset,
-    finale: s.finale
+    finale: s.finale,
+    freePlay: !!s.freePlay
   };
 }
 
@@ -95,8 +98,8 @@ function selectedView(s, running, nowStep) {
     id: g.id,
     label: g.group.label,
     moments: copyMoments(moments),
-    next: moments.length ? g.follow.index : -1,
-    wanted: nextKeys(g.follow),
+    next: moments.length && !s.freePlay ? g.follow.index : -1,
+    wanted: s.freePlay ? [] : nextKeys(g.follow),
     held: [...new Set(s.heldNotes.values())].sort((a, b) => a - b),
     verdict: g.verdict ? Object.assign({}, g.verdict) : null,
     repeatMoment,

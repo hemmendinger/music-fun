@@ -1,9 +1,12 @@
 // @ts-check
 // The options panel, generated from OPTION_INFO: the ready-made sets, every
 // option, the finale and Stage only. Every change is saved for the next visit.
+//
+// In free play the options for learning a part and for the dancers are put
+// away, as they do nothing there.
 
-import { h, setText, setAttr, foldPanel } from './dom.js';
-import { OPTION_INFO, PRESET_LABELS, saveOptions } from '../core/config.js';
+import { h, setText, setAttr, setHidden, foldPanel } from './dom.js';
+import { OPTION_INFO, PRESET_LABELS, LESSON_OPTIONS, saveOptions } from '../core/config.js';
 
 /** @typedef {import('../session/snapshot.js').Snapshot} Snapshot */
 /** @typedef {import('../session.js').Session} Session */
@@ -47,6 +50,8 @@ export function createOptionsPanel(host) {
 
   /** @type {Map<string, { input: HTMLInputElement | HTMLSelectElement, output?: HTMLElement, kind: string, unit?: string }>} */
   const controls = new Map();
+  /** @type {Map<string, HTMLElement>} */
+  const rowOf = new Map();
   const rows = Object.keys(OPTION_INFO).map((name) => {
     const info = OPTION_INFO[name];
     const id = 'opt-' + name;
@@ -79,13 +84,15 @@ export function createOptionsPanel(host) {
     const extra = name === 'qwertyDrums'
       ? h('p', { className: 'note drum-letters', text: 'Letters for the drums: ' + DRUM_LETTERS.map((d) => d.letter + ' ' + d.name).join(', ') + '.' })
       : null;
-    return h('div', { className: 'option-row option-' + info.kind, dataset: { option: name } }, [
+    const row = h('div', { className: 'option-row option-' + info.kind, dataset: { option: name } }, [
       h('label', { htmlFor: id, text: info.label }),
       input,
       output || null,
       h('p', { className: 'note', text: info.help }),
       extra
     ]);
+    rowOf.set(name, row);
+    return row;
   });
 
   const finale = h('input', { id: 'opt-finale', type: 'checkbox' });
@@ -95,13 +102,21 @@ export function createOptionsPanel(host) {
     on: { click: () => host.setStageOnly(true) }
   }, [h('span', { text: 'Stage only' }), h('kbd', { text: host.keys.stageOnly })]);
 
+  const presetsHeading = h('h3', { text: 'Ready-made sets' });
+  const finaleRow = h('div', { className: 'option-row option-onOff' }, [
+    h('label', { htmlFor: 'opt-finale', text: 'Finale' }), finale,
+    h('p', { className: 'note', text: 'Every group leaves its lane and walks round one shared path.' })
+  ]);
+  const freeNote = h('p', {
+    className: 'note free-note', hidden: true,
+    text: 'This stage is for free play, so the options for learning a part and for the dancers are put away. Choose Dancers at the top to see them.'
+  });
+
   body.append(
-    h('h3', { text: 'Ready-made sets' }), presets,
+    freeNote,
+    presetsHeading, presets,
     h('h3', { text: 'Show' }),
-    h('div', { className: 'option-row option-onOff' }, [
-      h('label', { htmlFor: 'opt-finale', text: 'Finale' }), finale,
-      h('p', { className: 'note', text: 'Every group leaves its lane and walks round one shared path.' })
-    ]),
+    finaleRow,
     h('div', { className: 'actions' }, [stageOnly]),
     h('p', { className: 'note', text: 'Stage only hides everything but the stage, for a projector. Press ' + host.keys.stageOnly + ' to bring the controls back.' }),
     h('h3', { text: 'Every option' }),
@@ -110,6 +125,12 @@ export function createOptionsPanel(host) {
 
   /** @param {Snapshot} snap */
   function update(snap) {
+    const free = !!snap.freePlay;
+    setHidden(freeNote, !free);
+    setHidden(presetsHeading, free);
+    setHidden(presets, free);
+    setHidden(finaleRow, free);
+    for (const [name, row] of rowOf) setHidden(row, free && LESSON_OPTIONS.includes(name));
     for (const [name, button] of presetButtons) setAttr(button, 'aria-pressed', snap.preset === name ? 'true' : 'false');
     for (const [name, control] of controls) {
       const value = snap.options[name];
@@ -125,5 +146,5 @@ export function createOptionsPanel(host) {
     if (finale.checked !== snap.finale) finale.checked = snap.finale;
   }
 
-  return { element: details, update, controls, presetButtons, finale, stageOnly };
+  return { element: details, update, controls, presetButtons, finale, stageOnly, rowOf, freeNote };
 }

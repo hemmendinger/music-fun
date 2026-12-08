@@ -148,6 +148,15 @@ export const OPTION_INFO = {
   }
 };
 
+/**
+ * Options that only matter while a part is being followed or the dancers are
+ * on show. In free play (the kitten stage) the options panel leaves them out.
+ */
+export const LESSON_OPTIONS = Object.freeze([
+  'movementRule', 'loopRule', 'sectionCarry', 'wrongNote', 'celebrate', 'hints', 'camera',
+  'anyOctave', 'mergeMs', 'wrongGraceMs', 'quickMs'
+]);
+
 /** True when `value` is one the option accepts. */
 function isValid(name, value) {
   const info = OPTION_INFO[name];

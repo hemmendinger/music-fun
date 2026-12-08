@@ -2,6 +2,9 @@
 // The chosen group's part: a heading, the prompt line, the part as numbered
 // boxes, the keyboard picture, and the buttons for previewing, repeating,
 // starting over and lessons. It changes only what changed between updates.
+//
+// In free play no part is followed, so the boxes, Start over and the lesson
+// buttons are put away; Preview and Repeat stay, to play along with.
 
 import { h, setText, setAttr, setClass, setHidden, setDisabled, keyButton } from './dom.js';
 import { createKeyboard } from './keyboard.js';
@@ -116,6 +119,8 @@ export function createPartPanel(host) {
     const kb = ensureKeyboard(snap.options.keyboard || { low: 41, high: 72 });
     const moments = sel ? sel.moments : [];
     const rebuilt = ensureBoxes(sel ? sel.id : '', moments);
+    const free = !!snap.freePlay;
+    setHidden(boxes, free);
     const resting = !group || group.resting;
     const next = sel && !resting && !sel.listening ? sel.next : -1;
     const playingHere = snap.preview.playing && sel && snap.preview.groupId === sel.id;
@@ -149,7 +154,8 @@ export function createPartPanel(host) {
     setText(repeat.words, group && group.repeating ? 'Repeat: on' : 'Repeat: off');
     setDisabled(repeat.button, !can);
     setDisabled(startOver.button, !group);
-    setHidden(teach.button, !!lesson);
+    setHidden(startOver.button, free);
+    setHidden(teach.button, !!lesson || free);
     setDisabled(teach.button, !can);
     setHidden(again.button, !lesson);
     setHidden(skip.button, !lesson);

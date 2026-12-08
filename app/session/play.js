@@ -80,6 +80,15 @@ export function playParts(ctx) {
 
   /** What a key does to its group's dancers. @param {GroupState} g */
   function dance(g, note, timeMs) {
+    if (ctx.freePlay) {
+      // Free play: no part is followed, so nothing is asked for and no key is
+      // wrong. A key still moves the dancers, unless a repeat is moving them.
+      if (!g.repeating) {
+        const move = g.mover.note(note, timeMs);
+        if (move) ctx.stage.step(g.id, move, timeMs);
+      }
+      return;
+    }
     if (lessonOn(ctx, g) && ctx.lesson.lesson.stage === 'listen') return;
     if (!g.part) {
       // Nothing to play in this section: every key moves the dancers.
@@ -95,6 +104,7 @@ export function playParts(ctx) {
 
   /** Releases wrong keys whose grace time is over. */
   function tickFollowers() {
+    if (ctx.freePlay) return;
     for (const g of ctx.groups) {
       const result = followTick(g.follow, ctx.now.perf, followOptions(ctx));
       if (!result.events.length) continue;
@@ -146,6 +156,21 @@ export function playParts(ctx) {
     const decision = loopRule(ctx)('finished', wasRepeating);
     if (decision === 'start' && !wasRepeating) ctx.startRepeat(g, { lastKeyMs: timeMs, lastAt });
     else if (decision === 'stop' && wasRepeating) ctx.stopRepeat(g);
+  }
+
+  /**
+   * Free play on or off. On: keys sound and show on the stage, but no part is
+   * followed, so there are no wrong keys, no lessons, and no repeat that starts
+   * by itself when a part happens to be played through. Repeats and previews
+   * started with their buttons carry on as ever. Either way every group starts
+   * again from the top of its part.
+   */
+  function setFreePlay(on) {
+    const next = !!on;
+    if (next === ctx.freePlay) return;
+    if (next) ctx.endLesson();
+    ctx.freePlay = next;
+    for (const g of ctx.groups) freshFollow(ctx, g);
   }
 
   // ---------- Groups ----------
@@ -253,6 +278,6 @@ export function playParts(ctx) {
   return {
     makeGroup, releaseKeys, noteDown, noteUp, inputGone, tickFollowers, finishPart,
     selectGroup, moveSelection, showCamera, loopButton, startOver, control,
-    setOption, setPreset, setFinale
+    setOption, setPreset, setFinale, setFreePlay
   };
 }

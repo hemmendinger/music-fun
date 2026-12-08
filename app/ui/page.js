@@ -28,10 +28,12 @@ const STAGE_KEY = 'music-fun.stage';
  * characters: the stage shows each group's dancers. Where it does not, the
  * page calls a group by its sound ("Keyboard riff"), not by dancers that are
  * nowhere to be seen ("Cat swimmers").
+ * freePlay: the stage is for playing whatever you like. The session then
+ * follows no part: nothing is asked for and no key is wrong.
  */
 export const STAGES = [
-  { id: 'dancers', label: 'Dancers', characters: true },
-  { id: 'kittens', label: 'Kittens', characters: false }
+  { id: 'dancers', label: 'Dancers', characters: true, freePlay: false },
+  { id: 'kittens', label: 'Kittens', characters: false, freePlay: true }
 ];
 
 /** The stage chosen on an earlier visit, or the first one. @param {Storage | null} storage */
@@ -96,6 +98,8 @@ export function createPage(root, options = {}) {
     if (session) fn(session);
   };
   const snapshot = () => /** @type {Session} */ (session).snapshot();
+  /** What the stage on show is like. */
+  const stageNow = () => STAGES.find((stage) => stage.id === stageId) || STAGES[0];
   /** Stop everything: the sound, and whatever else main.js wants let go. */
   const stopAll = () => {
     run((s) => s.panic());
@@ -222,7 +226,7 @@ export function createPage(root, options = {}) {
     if (snap.songId && songSelect.value !== snap.songId) songSelect.value = snap.songId;
     setHidden(songChooser, snap.songs.length < 2);
 
-    const characters = (STAGES.find((stage) => stage.id === stageId) || STAGES[0]).characters;
+    const characters = stageNow().characters;
     groups.update(snap, sounds, started, characters);
     part.update(snap, { started, sounds, characters });
     sections.update(snap);
@@ -256,6 +260,7 @@ export function createPage(root, options = {}) {
     instruments = Array.isArray(list) ? list : [];
     sounds = new Map(instruments.map((item) => [item.id, item.label]));
     drumGroup = undefined;
+    next.setFreePlay(stageNow().freePlay);
     unsubscribe = next.subscribe(schedule);
     render();
   }
@@ -309,6 +314,7 @@ export function createPage(root, options = {}) {
       // The choice is simply not kept.
     }
     if (options.onStage) options.onStage(stageId);
+    run((s) => s.setFreePlay(stageNow().freePlay));
     // The groups are named differently from stage to stage.
     render();
   }

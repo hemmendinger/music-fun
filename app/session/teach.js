@@ -75,6 +75,8 @@ export function teachParts(ctx) {
   }
 
   function startLesson(id) {
+    // A lesson asks for particular keys; free play asks for none.
+    if (ctx.freePlay) return;
     const g = target(ctx, id);
     if (!g || !g.part || !ctx.song) return;
     endLesson();

@@ -222,6 +222,64 @@ test('the page in a container: on the kitten stage a group goes by its sound, no
   assert.equal(heading(), 'Bass people · ' + soundOf('bass') + ' · A');
 });
 
+test('the page in a container: the kitten stage is free play, with the lesson controls and options put away', () => {
+  const rig = makeRig();
+  const root = document.createElement('div');
+  const page = createPage(root, { storage: null });
+  page.setSession(rig.session, instrumentsFromPatches());
+  page.setStarted(true);
+  page.render();
+  const part = page.parts.part.parts;
+  const options = page.parts.options;
+  /** @type {HTMLDetailsElement} */ (options.element).open = true;
+  page.render();
+  const shownOptions = () => [...options.rowOf].filter(([, row]) => !row.hidden).map(([name]) => name);
+
+  // With the dancers: a lesson page.
+  assert.equal(rig.snap().freePlay, false);
+  assert.equal(part.prompt.textContent, 'Press the lit key: A2.');
+  assert.equal(part.boxes.hidden, false);
+  assert.equal(part.startOver.hidden, false);
+  assert.equal(part.teach.hidden, false);
+  assert.ok(/** @type {any} */ (part.keyboardOf()).keyOf(45).classList.contains('lit'), 'the next key is lit');
+  assert.equal(shownOptions().length, options.rowOf.size, 'every option is offered');
+  assert.equal(options.freeNote.hidden, true);
+
+  page.setStage('kittens');
+  assert.equal(rig.snap().freePlay, true, 'choosing Kittens puts the session in free play');
+  assert.equal(part.prompt.textContent, 'Free play. Press any keys you like: none is wrong.');
+  assert.equal(part.boxes.hidden, true, 'the part, key by key, is put away');
+  assert.equal(part.startOver.hidden, true);
+  assert.equal(part.teach.hidden, true);
+  assert.equal(part.preview.hidden, false, 'Preview stays');
+  assert.equal(part.repeat.hidden, false, 'Repeat stays');
+  assert.equal(root.querySelectorAll('.key.lit').length, 0, 'no key is lit as the one to press');
+  assert.deepEqual(shownOptions(), ['loopEntry', 'keyNames', 'qwertyDrums'], 'only the options that still do something');
+  assert.equal(options.freeNote.hidden, false);
+  assert.equal(options.finale.closest('.option-row').hidden, true, 'the finale is for the dancers');
+  assert.equal(options.stageOnly.hidden, false, 'Stage only stays');
+  assert.ok(!/dancers move|wrong note/i.test(String([...options.element.querySelectorAll('.option-row:not([hidden]) label')].map((n) => n.textContent))));
+
+  // A key the part does not have: held on the keyboard picture, not marked wrong.
+  rig.press(61);
+  page.render();
+  assert.ok(/** @type {any} */ (part.keyboardOf()).keyOf(61).classList.contains('held'));
+  assert.equal(root.querySelectorAll('.key.wrong').length, 0);
+  assert.equal(part.prompt.textContent, 'Free play. Press any keys you like: none is wrong.');
+  rig.release(61);
+
+  // A session made later (as Start makes one) is put in free play too.
+  const later = makeRig();
+  page.setSession(later.session, instrumentsFromPatches());
+  assert.equal(later.snap().freePlay, true);
+
+  page.setStage('dancers');
+  assert.equal(later.snap().freePlay, false);
+  assert.equal(part.boxes.hidden, false);
+  assert.equal(part.teach.hidden, false);
+  assert.equal(shownOptions().length, options.rowOf.size);
+});
+
 test('the page in a container: it builds, shows the session, and goes to Stage only and back', async () => {
   const rig = makeRig();
   const root = document.createElement('div');

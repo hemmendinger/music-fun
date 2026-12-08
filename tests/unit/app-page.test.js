@@ -188,6 +188,12 @@ test('the whole page: choosing Kittens shows the kitten stage, and held keys lig
     $('#start').click();
     await until(() => status() === 'Ready. Play AKM322.', 'the ready status, got "' + status() + '"');
 
+    // Free play: the page asks for no key, and calls none wrong.
+    const prompt = () => $('.prompt').textContent;
+    await until(() => prompt() === 'Free play. Press any keys you like: none is wrong.', 'the free play prompt, got "' + prompt() + '"');
+    assert.equal(/** @type {HTMLElement} */ ($('.boxes')).hidden, true, 'the part, key by key, is put away');
+    assert.equal(doc.querySelectorAll('.key.lit').length, 0, 'no key is lit as the one to press');
+
     // F4 and G4 held: exactly their two kittens glow, for as long as they are held.
     keyboard.send([0x90, 65, 90], win.performance.now());
     keyboard.send([0x90, 67, 90], win.performance.now());
@@ -196,6 +202,8 @@ test('the whole page: choosing Kittens shows the kitten stage, and held keys lig
     assert.equal(lit().join(), '65,67', 'still lit while held');
     win.musicFun.kittens.draw(win.performance.now());
     shot('page-kitten-stage', /** @type {HTMLCanvasElement} */ ($('#kittenStage')));
+    assert.equal(prompt(), 'Free play. Press any keys you like: none is wrong.', 'keys the part does not have are not called wrong');
+    assert.equal(doc.querySelectorAll('.key.wrong').length, 0);
     keyboard.send([0x80, 65, 0], win.performance.now());
     await until(() => lit().join() === '67', 'the F4 kitten to go out, got ' + lit());
 

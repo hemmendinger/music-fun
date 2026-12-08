@@ -72,6 +72,14 @@ export function promptFor(snap, info) {
   const previewing = snap.preview.playing && snap.preview.groupId === sel.id;
   const repeatKey = keys.repeat ? ' (' + keys.repeat + ')' : '';
 
+  if (snap.freePlay) {
+    if (previewing) return { tone: 'listen', text: 'Listen. This is the part as it is written.' };
+    if (group.repeating) {
+      return { tone: 'repeat', text: 'This part repeats by itself. Play anything you like over it. Press Repeat' + repeatKey + ' to stop it.' };
+    }
+    return { tone: 'free', text: 'Free play. Press any keys you like: none is wrong.' };
+  }
+
   if (group.resting) {
     return {
       tone: 'free',

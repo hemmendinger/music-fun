@@ -177,7 +177,8 @@ export function clockParts(ctx) {
   function carriedPart(g, id) {
     const next = ctx.song ? partOf(ctx.song, g.id, id) : null;
     if (!next) return null;
-    if (ctx.options.sectionCarry !== 'earned') return next;
+    // In free play nothing is ever played through, so every repeat carries on.
+    if (ctx.freePlay || ctx.options.sectionCarry !== 'earned') return next;
     return next === g.part || g.earned.has(next) ? next : null;
   }
 

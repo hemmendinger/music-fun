@@ -67,6 +67,91 @@ test('the repeat plays the right notes at the right times, round after round', (
   assert.deepEqual(rig.snap().clock, { running: true, bar: 2, beat: 3 });
 });
 
+test('free play: keys sound and move the dancers, but nothing is asked for and no key is wrong', () => {
+  const rig = makeRig();
+  // Half way through the part, then free play is switched on.
+  rig.playRows([[10, 45], [10.5, 48]]);
+  assert.equal(rig.group('bass').progress.index, 2);
+  rig.session.setFreePlay(true);
+  let snap = rig.snap();
+  assert.equal(snap.freePlay, true);
+  assert.equal(snap.selected.next, -1, 'no key is next');
+  assert.deepEqual(snap.selected.wanted, [], 'no key is wanted');
+  assert.equal(rig.group('bass').progress.index, 0, 'the half-played part is forgotten');
+
+  // A key the part does not have: it sounds, the dancers move, and nobody reacts.
+  const stepsBefore = rig.stageCalls('step', 'bass').length;
+  rig.playRows([[11, 61], [11.5, 70], [12, 41]]);
+  assert.deepEqual(rig.engineCalls('noteOn').slice(-3).map((call) => [call.args[0], call.args[1]]), [['bass', 61], ['bass', 70], ['bass', 41]]);
+  assert.ok(rig.keysAllEnded());
+  assert.equal(rig.stageCalls('step', 'bass').length, stepsBefore + 3, 'each key moved the dancers');
+  assert.equal(rig.stageCalls('react').length, 0, 'no wrong-note reaction');
+  assert.equal(rig.snap().selected.verdict, null, 'no key is called right or wrong');
+
+  // The whole part, played exactly: no cheer, no repeat starting by itself, nothing earned.
+  rig.playRows(bassRows(13));
+  assert.equal(rig.stageCalls('routine').length, 0);
+  assert.equal(rig.group('bass').repeating, false);
+  assert.equal(rig.group('bass').earned, false);
+  assert.equal(rig.snap().clock.running, false);
+  assert.deepEqual(rig.group('bass').progress, { index: 0, total: 4, rounds: 0 });
+
+  // No lessons in free play.
+  rig.session.startLesson('bass');
+  assert.equal(rig.snap().lesson, null);
+
+  // The Repeat button still works, and a key over a repeat moves nobody: the repeat does.
+  rig.session.loopButton();
+  assert.equal(rig.group('bass').repeating, true);
+  rig.runTo(16);
+  assert.ok(rig.plays('bass').length > 0, 'the repeat plays');
+  const during = rig.stageCalls('step', 'bass').filter((call) => call.args[2] === ms(16.01)).length;
+  rig.setTime(16.01);
+  rig.press(61);
+  rig.release(61);
+  assert.equal(rig.stageCalls('step', 'bass').filter((call) => call.args[2] === ms(16.01)).length, during, 'the key over the repeat moved nobody');
+  assert.equal(rig.stageCalls('react').length, 0);
+
+  // Preview still works too.
+  rig.session.preview('lead');
+  assert.equal(rig.snap().preview.playing, true);
+  rig.session.stopPreview();
+
+  // Switched off again, the part is followed from its top.
+  rig.session.loopButton();
+  rig.session.setFreePlay(false);
+  snap = rig.snap();
+  assert.equal(snap.freePlay, false);
+  assert.equal(snap.selected.next, 0);
+  assert.deepEqual(snap.selected.wanted, [45]);
+  assert.equal(JSON.stringify(rig.session.faults()), '[]');
+});
+
+test('free play: switching it on ends a lesson, and repeats carry over a section change though nothing was played through', () => {
+  const rig = makeRig({ options: { sectionCarry: 'earned' } });
+  rig.session.startLesson('bass');
+  assert.ok(rig.snap().lesson, 'a lesson is on');
+  rig.session.setFreePlay(true);
+  assert.equal(rig.snap().lesson, null, 'free play ended it');
+  assert.equal(rig.snap().preview.playing, false, 'and its listening');
+
+  // The lead has a different part in B, which nobody has played through.
+  rig.session.loopButton('lead');
+  rig.runTo(10.5);
+  rig.session.selectSection('b');
+  rig.runTo(13);
+  assert.equal(rig.snap().sections.find((s) => s.current).id, 'b');
+  assert.equal(rig.group('lead').repeating, true, 'the lead repeat carried on into B');
+
+  // The same without free play: with "only parts you have played through", it stops at B.
+  const strict = makeRig({ options: { sectionCarry: 'earned' } });
+  strict.session.loopButton('lead');
+  strict.runTo(10.5);
+  strict.session.selectSection('b');
+  strict.runTo(13);
+  assert.equal(strict.group('lead').repeating, false);
+});
+
 test('the stage is told of every note a repeat plays, ghosts included, and of the cut when it stops', () => {
   const rig = makeRig();
   rig.playRows(bassRows(10));

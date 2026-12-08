@@ -92,6 +92,28 @@ test('prompt: the repeat, for the other two rules', () => {
   assert.equal(say(manual).text, 'The part repeats by itself. Press Repeat (.) to stop it, or choose another group.');
 });
 
+test('prompt: free play asks for nothing and calls no key wrong', () => {
+  const rig = makeRig();
+  rig.session.setFreePlay(true);
+  assert.deepEqual(say(rig), { tone: 'free', text: 'Free play. Press any keys you like: none is wrong.' });
+  rig.press(61);
+  rig.release(61);
+  rig.runTo(10.2);
+  assert.equal(say(rig).text, 'Free play. Press any keys you like: none is wrong.', 'a key the part does not have changes nothing');
+  assert.equal(say(rig, false).text, 'Click Start, at the top right, to turn on the sound.', 'before Start it still asks for Start');
+
+  rig.session.loopButton();
+  assert.deepEqual(say(rig), { tone: 'repeat', text: 'This part repeats by itself. Play anything you like over it. Press Repeat (.) to stop it.' });
+  rig.session.loopButton();
+  rig.session.preview('bass');
+  assert.deepEqual(say(rig), { tone: 'listen', text: 'Listen. This is the part as it is written.' });
+  rig.session.stopPreview();
+
+  // A group with nothing to play is free play like any other.
+  rig.session.selectGroup('pad');
+  assert.equal(say(rig).text, 'Free play. Press any keys you like: none is wrong.');
+});
+
 test('prompt: a group with nothing to play, and a preview', () => {
   const rig = makeRig();
   rig.session.selectGroup('pad');

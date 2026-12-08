@@ -10,3 +10,8 @@ Each row of options in "tune this sound" gets its own gradient background.
 
 A mode for choosing what is shown on screen. Example: show only the
 animation window with the dancers, nothing else.
+
+## Volume for each group
+
+A volume control for every group, so each one can be made louder or
+quieter on its own.

@@ -15,3 +15,17 @@ animation window with the dancers, nothing else.
 
 A volume control for every group, so each one can be made louder or
 quieter on its own.
+
+## New animal for the Around the World voice group
+
+Replace the parrot robots in Around the World with a different animal
+(which one is not decided). Keep the parrot robots: they stay in the
+character library for other songs.
+
+## Library of characters and dances
+
+Keep every character and dance so songs can reuse them. Characters
+already work this way: each is its own file in app/stage/figures, and a
+song names which one each group uses. Dances do not yet: each
+character's dance is built into its file, so a dance cannot be given to
+a different character.

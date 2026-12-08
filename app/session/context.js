@@ -3,7 +3,8 @@
 // it. app/session.js makes one context; app/session/play.js, clock.js and
 // teach.js each add their functions to it, and call each other's through it.
 
-import { partSteps } from '../core/song.js';
+import { partSteps, momentsOf } from '../core/song.js';
+import { newFollow } from '../core/follower.js';
 import { createMover } from '../core/movement.js';
 import { lessonPiece } from '../core/lesson.js';
 import { LOOP_RULES } from '../core/loop-rules.js';
@@ -107,19 +108,35 @@ export const loopRule = (ctx) => LOOP_RULES[ctx.options.loopRule] || LOOP_RULES.
 /** @param {any} ctx @param {Part} part */
 export const steps = (ctx, part) => partSteps(ctx.song, part);
 
+/** The keys the player plays in a part, for the rule that gives every key its own step. @param {Part | null} part */
+export const pitchesOf = (part) => (part ? momentsOf(part).flatMap((moment) => moment.notes) : []);
+
 /**
  * A mover standing on `step`, whose home is still the lane's home.
  * @param {any} ctx
  * @param {StepLimits} limits
  * @param {number} step
+ * @param {Part | null} part  The part the group plays now.
  */
-export function newMover(ctx, limits, step) {
+export function newMover(ctx, limits, step, part) {
   const mover = createMover({
     rule: ctx.finale ? 'walkLoop' : ctx.options.movementRule,
     limits: Object.assign({}, limits, { home: step }),
     mergeMs: ctx.options.mergeMs,
-    quickMs: ctx.options.quickMs
+    quickMs: ctx.options.quickMs,
+    pitches: pitchesOf(part)
   });
   mover.setLimits(limits);
   return mover;
+}
+
+/**
+ * Starts a group's follower afresh on what it follows now. The last wrong key
+ * is forgotten with it, so an old "not that key" never hangs over a new start.
+ * @param {any} ctx
+ * @param {GroupState} g
+ */
+export function freshFollow(ctx, g) {
+  g.follow = newFollow(followPart(ctx, g));
+  g.verdict = null;
 }

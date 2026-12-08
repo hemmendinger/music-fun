@@ -7,7 +7,7 @@ import { RULE_LABELS } from './movement.js';
 import { LOOP_RULE_LABELS } from './loop-rules.js';
 
 export const DEFAULTS = Object.freeze({
-  movementRule: 'climb',
+  movementRule: 'pitch',
   loopRule: 'finishToggles',
   loopEntry: 'nextBar',
   wrongNote: 'random',

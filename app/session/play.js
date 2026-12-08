@@ -7,7 +7,7 @@ import { newFollow, followNote, followTick } from '../core/follower.js';
 import { pickReaction } from '../core/reactions.js';
 import { resolveConfig, OPTION_INFO, PRESETS } from '../core/config.js';
 import { cleanLimits } from './safe.js';
-import { find, target, followPart, followOptions, lessonOn, loopRule, newMover, NO_PART } from './context.js';
+import { find, target, followOptions, lessonOn, loopRule, newMover, freshFollow, NO_PART } from './context.js';
 
 /** @typedef {import('./context.js').GroupState} GroupState */
 /** @typedef {import('../types.js').Group} Group */
@@ -24,7 +24,7 @@ export function playParts(ctx) {
       id: group.id,
       group,
       limits,
-      mover: newMover(ctx, limits, limits.home),
+      mover: newMover(ctx, limits, limits.home, part),
       part,
       follow: newFollow(part || NO_PART),
       repeating: false,
@@ -184,7 +184,7 @@ export function playParts(ctx) {
   function startOver(id) {
     const g = target(ctx, id);
     if (!g) return;
-    g.follow = newFollow(followPart(ctx, g));
+    freshFollow(ctx, g);
     g.mover.reset();
     ctx.stage.place(g.id, g.mover.step);
   }
@@ -230,7 +230,7 @@ export function playParts(ctx) {
       for (const g of ctx.groups) g.mover.setRule(ctx.options.movementRule);
     }
     if (names.includes('mergeMs') || names.includes('quickMs')) {
-      for (const g of ctx.groups) g.mover = newMover(ctx, g.limits, g.mover.step);
+      for (const g of ctx.groups) g.mover = newMover(ctx, g.limits, g.mover.step, g.part);
     }
     if (names.includes('camera')) showCamera();
   }

@@ -3,10 +3,9 @@
 // it reports, and section changes that wait for its bar line.
 
 import { partOf } from '../core/song.js';
-import { newFollow } from '../core/follower.js';
 import { alignOrigin } from '../core/transport.js';
 import { loopOf, infoOf } from './patterns.js';
-import { find, followPart, lessonOn, steps, LOOKAHEAD, BUTTON_LEAD, EPSILON } from './context.js';
+import { find, lessonOn, steps, pitchesOf, freshFollow, LOOKAHEAD, BUTTON_LEAD, EPSILON } from './context.js';
 
 /** @typedef {import('./context.js').GroupState} GroupState */
 
@@ -155,8 +154,9 @@ export function clockParts(ctx) {
       }
       const changed = next !== g.part;
       g.part = next;
+      if (changed) g.mover.setPitches(pitchesOf(next));
       if (lessonOn(ctx, g) && changed) ctx.endLesson();
-      g.follow = newFollow(followPart(ctx, g));
+      freshFollow(ctx, g);
       ctx.stage.setGroupState(g.id, { resting: !next });
     }
     if (ctx.transport.running && !ctx.groups.some((g) => g.repeating)) stopClock();

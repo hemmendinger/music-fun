@@ -287,3 +287,36 @@ test('starting over: back to the first moment and the home step', () => {
   const last = rig.stageCalls('step', 'bass').slice(-1)[0];
   assert.equal(last.args[1].fromStep, 5);
 });
+
+test('an old wrong key is forgotten when the part is heard again, started over or taught', () => {
+  const rig = makeRig();
+  rig.setTime(10);
+  rig.press(47);
+  rig.runTo(10.05);
+  assert.equal(rig.snap().selected.verdict.type, 'wrong');
+  rig.session.preview();
+  assert.equal(rig.snap().selected.verdict, null, 'hearing the part is a new start');
+  rig.session.stopPreview();
+
+  rig.press(30);
+  rig.runTo(10.2);
+  assert.equal(rig.snap().selected.verdict.type, 'wrong');
+  rig.session.startOver();
+  assert.equal(rig.snap().selected.verdict, null);
+
+  rig.press(30);
+  rig.runTo(10.4);
+  assert.equal(rig.snap().selected.verdict.type, 'wrong');
+  rig.session.startLesson();
+  assert.equal(rig.snap().selected.verdict, null);
+});
+
+test('with every key on its own step, a repeat traces the same steps round after round', () => {
+  const rig = makeRig();
+  assert.equal(rig.snap().options.movementRule, 'pitch', 'the rule the app starts with');
+  rig.playRows(bassRows(10));
+  rig.runTo(20.1);
+  const steps = rig.stageCalls('step', 'bass').filter((call) => call.args[2] >= ms(12)).map((call) => call.args[1].toStep);
+  // The four keys of the part stand on four neighbouring steps in the middle of the lane.
+  assert.deepEqual(steps.slice(0, 16), [5, 6, 7, 8, 5, 6, 7, 8, 5, 6, 7, 8, 5, 6, 7, 8]);
+});

@@ -3,10 +3,9 @@
 // (a part taught a phrase at a time, see app/core/lesson.js).
 
 import { momentsOf, stepsPerBar } from '../core/song.js';
-import { newFollow } from '../core/follower.js';
 import { newLesson, lessonStep, lessonPiece } from '../core/lesson.js';
 import { slideSources } from './patterns.js';
-import { find, target, followPart, lessonOn, PREVIEW_LEAD } from './context.js';
+import { find, target, lessonOn, freshFollow, PREVIEW_LEAD } from './context.js';
 
 /** @typedef {import('./context.js').GroupState} GroupState */
 /** @typedef {import('../types.js').PartNote} PartNote */
@@ -21,6 +20,8 @@ export function teachParts(ctx) {
    */
   function playPreview(g, notes, from, forLesson) {
     cutPreview();
+    // Hearing the part again is a new start: the last wrong key is forgotten.
+    if (g.verdict && g.verdict.type === 'wrong') g.verdict = null;
     const stepSeconds = ctx.transport.stepSeconds;
     const start = ctx.now.audio + PREVIEW_LEAD;
     const slides = slideSources(notes, false);
@@ -78,7 +79,7 @@ export function teachParts(ctx) {
     const fresh = newLesson(g.part, { barSteps: stepsPerBar(ctx.song) });
     if (fresh.stage === 'done') return;
     ctx.lesson = { groupId: g.id, lesson: fresh };
-    g.follow = newFollow(followPart(ctx, g));
+    freshFollow(ctx, g);
     listen();
   }
 
@@ -95,7 +96,7 @@ export function teachParts(ctx) {
     if (!ctx.lesson || ctx.lesson.lesson.stage !== 'listen') return;
     ctx.lesson.lesson = lessonStep(ctx.lesson.lesson, { type: 'listened' });
     const g = find(ctx, ctx.lesson.groupId);
-    if (g) g.follow = newFollow(followPart(ctx, g));
+    if (g) freshFollow(ctx, g);
   }
 
   /** The player got through the piece being taught. */
@@ -104,11 +105,11 @@ export function teachParts(ctx) {
     ctx.lesson.lesson = lessonStep(ctx.lesson.lesson, { type: 'finished' });
     if (ctx.lesson.lesson.stage === 'done') {
       ctx.lesson = null;
-      g.follow = newFollow(followPart(ctx, g));
+      freshFollow(ctx, g);
       ctx.finishPart(g, timeMs, lastAt);
       return;
     }
-    g.follow = newFollow(followPart(ctx, g));
+    freshFollow(ctx, g);
     if (ctx.lesson.lesson.stage === 'listen') listen();
   }
 
@@ -117,7 +118,7 @@ export function teachParts(ctx) {
     const g = find(ctx, ctx.lesson.groupId);
     if (ctx.preview && (ctx.preview.forLesson || ctx.preview.groupId === ctx.lesson.groupId)) cutPreview();
     ctx.lesson = null;
-    if (g) g.follow = newFollow(followPart(ctx, g));
+    if (g) freshFollow(ctx, g);
   }
 
   function lessonAgain() {
@@ -126,7 +127,7 @@ export function teachParts(ctx) {
     if (!g) return;
     const stageNow = ctx.lesson.lesson.stage;
     if (stageNow === 'play') ctx.lesson.lesson = lessonStep(ctx.lesson.lesson, { type: 'again' });
-    g.follow = newFollow(followPart(ctx, g));
+    freshFollow(ctx, g);
     if (stageNow === 'whole') {
       // The whole part has no 'listen' stage of its own: just play it again.
       const piece = lessonPiece(ctx.lesson.lesson);
@@ -146,7 +147,7 @@ export function teachParts(ctx) {
       return;
     }
     if (ctx.preview && ctx.preview.forLesson) cutPreview();
-    g.follow = newFollow(followPart(ctx, g));
+    freshFollow(ctx, g);
     if (ctx.lesson.lesson.stage === 'listen') listen();
   }
 

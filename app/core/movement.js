@@ -46,22 +46,70 @@ function walkLoop(state, note, limits) {
   return { step: step + 1, lastNote: note, kind: 'right' };
 }
 
-export const MOVEMENT_RULES = { climb, walkLoop };
+/**
+ * The step that belongs to a key: the part's keys are spread over the lane,
+ * one step each and centred on it, or squeezed evenly when there are more keys
+ * than steps. A key that is not in the part stands where it would fall among
+ * those that are.
+ * @param {number} note
+ * @param {number[]} pitches  The part's keys, low to high, each once. At least one.
+ * @param {StepLimits} limits
+ */
+export function pitchStep(note, pitches, limits) {
+  const count = pitches.length;
+  let rank = 0;
+  while (rank < count - 1 && pitches[rank] < note) rank++;
+  const span = limits.max - limits.min;
+  if (count - 1 <= span) return limits.min + Math.floor((span - (count - 1)) / 2) + rank;
+  return limits.min + Math.round(rank * span / (count - 1));
+}
+
+/**
+ * Every key of the part has its own step, so a tune traces the same shape each
+ * time round and a repeating part never drifts to one end of the lane.
+ * A group with no part (`extra.pitches` empty) moves one step at a time instead.
+ * @param {RuleState} state
+ * @param {number} note
+ * @param {StepLimits} limits
+ * @param {{ pitches?: number[] }} [extra]
+ * @returns {RuleResult}
+ */
+function pitch(state, note, limits, extra) {
+  const pitches = extra && Array.isArray(extra.pitches) ? extra.pitches : [];
+  if (!pitches.length) return climb(state, note, limits);
+  const step = clampStep(state.step, limits);
+  const target = pitchStep(note, pitches, limits);
+  return { step: target, lastNote: note, kind: target > step ? 'up' : target < step ? 'down' : 'same' };
+}
+
+export const MOVEMENT_RULES = { pitch, climb, walkLoop };
 
 /** Shown to the player. */
-export const RULE_LABELS = { climb: 'Climb up and down with the tune', walkLoop: 'Walk round, one step a note' };
+export const RULE_LABELS = {
+  pitch: 'Every note has its own step',
+  climb: 'One step up or down with the tune',
+  walkLoop: 'Walk round, one step a note'
+};
 
 /**
  * Keeps one group's place on its lane.
- * @param {{ rule?: string, limits: StepLimits, mergeMs?: number, quickMs?: number }} options
+ * @param {{ rule?: string, limits: StepLimits, mergeMs?: number, quickMs?: number, pitches?: number[] }} options
  */
-export function createMover({ rule = 'climb', limits, mergeMs = 30, quickMs = 150 }) {
+export function createMover({ rule = 'climb', limits, mergeMs = 30, quickMs = 150, pitches = [] }) {
   let ruleName = MOVEMENT_RULES[rule] ? rule : 'climb';
   let lim = Object.assign({}, limits);
   let step = clampStep(lim.home, lim);
   /** @type {number | null} */
   let lastNote = null;
   let lastMoveAt = -Infinity;
+  /** @type {number[]} The part's keys, low to high, each once. */
+  let keys = [];
+
+  /** @param {number[]} list */
+  function setPitches(list) {
+    keys = Array.isArray(list) ? [...new Set(list.filter((key) => Number.isFinite(key)))].sort((a, b) => a - b) : [];
+  }
+  setPitches(pitches);
 
   return {
     /**
@@ -76,7 +124,7 @@ export function createMover({ rule = 'climb', limits, mergeMs = 30, quickMs = 15
         lastNote = Math.max(lastNote === null ? note : lastNote, note);
         return null;
       }
-      const result = MOVEMENT_RULES[ruleName]({ step, lastNote }, note, lim);
+      const result = MOVEMENT_RULES[ruleName]({ step, lastNote }, note, lim, { pitches: keys });
       const move = { fromStep: step, toStep: result.step, kind: result.kind, quick: timeMs - lastMoveAt < quickMs };
       step = result.step;
       lastNote = result.lastNote;
@@ -92,6 +140,8 @@ export function createMover({ rule = 'climb', limits, mergeMs = 30, quickMs = 15
       lim = Object.assign({}, limits);
       step = clampStep(step, lim);
     },
+    /** The keys of the part this group plays now, in any order; none when it has no part. */
+    setPitches,
     /** Back to the home step, as if nothing had been played. */
     reset() {
       step = clampStep(lim.home, lim);

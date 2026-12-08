@@ -10,6 +10,7 @@ import {
 import { createGroupMotion, HOP_MS, WRAP_MS, IDLE_MS, ACTION_MS, actionLength } from '../../app/stage/motion.js';
 import { drawDancer } from '../../app/stage/dancer.js';
 import { FIGURES, findFigure } from '../../app/stage/figures/index.js';
+import { BOB_MS, HEAD_TILT, TAIL_SWING } from '../../app/stage/figures/catSwimmer.js';
 import { REACTIONS, ROUTINES } from '../../app/names.js';
 
 const SAMPLE = [
@@ -163,6 +164,41 @@ test('the group settles into its idle pose after a while without moving', () => 
   const idle = stage.peek('voice', T0 + IDLE_MS + 600)[0].pose;
   assert.near(posed.a1, 90, 1, 'first step pose');
   assert.near(idle.a1, 0, 5, 'idle pose');
+});
+
+test('cat swimmers standing still bob their heads to one side together, tails swinging along', () => {
+  const motion = createGroupMotion(FIGURES.catSwimmer, 4);
+  const spots = [0, 1, 2, 3].map((k) => ({ x: -40 * k, y: 0 }));
+  motion.place(spots);
+  motion.move(spots, T0, { quick: false, facing: 1 });
+  const dancing = motion.sample(0, T0 + 400).pose;
+  assert.equal(dancing.head, 0, 'head upright while dancing');
+  assert.equal(dancing.tail, 0, 'tail still while dancing');
+
+  const rest = T0 + IDLE_MS;
+  const start = motion.sample(0, rest).pose;
+  assert.near(start.head, 0, 0.001, 'the bob starts from upright');
+  const far = [0, 1, 2, 3].map((k) => motion.sample(k, rest + BOB_MS / 2).pose);
+  for (const pose of far) {
+    assert.near(pose.head, HEAD_TILT, 0.001, 'head tipped over at the far end of the bob');
+    assert.near(pose.tail, TAIL_SWING, 0.001, 'tail swung over with it');
+  }
+  const back = motion.sample(0, rest + BOB_MS).pose;
+  assert.near(back.head, 0, 0.001, 'and upright again');
+  assert.near(back.tail, 0, 0.001, 'tail back too');
+  for (let dt = 0; dt <= BOB_MS * 3; dt += 25) {
+    const pose = motion.sample(0, rest + dt).pose;
+    assert.ok(pose.head >= 0, 'only ever to the one side, got ' + pose.head + ' at ' + dt);
+    assert.near(pose.tail * HEAD_TILT, pose.head * TAIL_SWING, 0.001, 'tail keeps time with the head');
+  }
+
+  // A group that has not danced yet stands and bobs too, without odd numbers.
+  const fresh = createGroupMotion(FIGURES.catSwimmer, 1);
+  fresh.place([{ x: 0, y: 0 }]);
+  for (let t = 0; t <= BOB_MS; t += 50) {
+    const pose = fresh.sample(0, t).pose;
+    assert.ok(pose.head >= 0 && pose.head <= HEAD_TILT + 0.001, 'head within the bob at ' + t + ', got ' + pose.head);
+  }
 });
 
 // ---------- Time ----------

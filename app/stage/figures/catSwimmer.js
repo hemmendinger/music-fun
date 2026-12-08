@@ -4,6 +4,11 @@
 // symmetrical arm shapes, legs kept together.
 
 import { limb, dot, shape, inFrame } from './paint.js';
+import { IDLE_MS } from '../motion.js';
+
+export const BOB_MS = 1000;     // one tip of the head to the side and back
+export const HEAD_TILT = 14;    // degrees at the far end of the bob
+export const TAIL_SWING = 22;   // how far the tail swings along with it
 
 const SKIN = '#f1c9a5';
 const SUIT = '#e0457b';
@@ -32,11 +37,24 @@ export default {
   ],
   air: { l1: 0, k1: 0, l2: 0, k2: 0 },
 
+  // Standing still after the dance, she tips her head to one side and back,
+  // over and over, and her tail swings along with it. The whole line does it
+  // together, starting from upright as they come to rest.
+  style(pose, since, t) {
+    const rest = since - IDLE_MS;
+    if (!(rest > 0)) return;
+    // Before the first move there is no last move to count from, so the clock does.
+    const clock = Number.isFinite(rest) ? rest : t;
+    const bob = 0.5 - 0.5 * Math.cos(clock * 2 * Math.PI / BOB_MS);
+    pose.head += HEAD_TILT * bob;
+    pose.tail += TAIL_SWING * bob;
+  },
+
   draw(ctx, pose, body) {
     const { hip, shoulder } = body;
     const [front, back] = body.arms;
 
-    // Tail, curving up behind her, swinging with the pose
+    // Tail, curving up behind her, swinging with the head bob
     inFrame(ctx, { x: hip.x - 3, y: hip.y - 2 }, -pose.tail, () => {
       ctx.strokeStyle = CAP;
       ctx.lineWidth = 3.5;

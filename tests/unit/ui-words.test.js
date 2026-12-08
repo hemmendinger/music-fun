@@ -96,6 +96,8 @@ test('prompt: a group with nothing to play, and a preview', () => {
   const rig = makeRig();
   rig.session.selectGroup('pad');
   assert.deepEqual(say(rig), { tone: 'free', text: 'This group has nothing to play in A. Any key moves the dancers.' });
+  assert.equal(promptFor(rig.snap(), { started: true, keys: KEY_LABELS, characters: false }).text,
+    'This group has nothing to play in A. Any key lights its kitten.', 'no dancers are mentioned on a stage without them');
   const chords = makeRig({ songs: [chordSong()] });
   chords.session.selectSection('b');
   assert.equal(say(chords).text, 'This group has nothing to play in the Chorus. Any key moves the dancers.');

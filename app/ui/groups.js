@@ -3,6 +3,9 @@
 // sound, and at a glance whether it is chosen, repeating, has nothing to play
 // in this section, or has been played through. Beside it, a small button for
 // the mouse that starts that group's part repeating, and stops it again.
+//
+// A group's name is the name of its dancers ("Cat swimmers"). On a stage that
+// does not show them, the group goes by its sound alone ("Keyboard riff").
 
 import { h, setText, setAttr, setClass, setDisabled } from './dom.js';
 
@@ -22,8 +25,11 @@ export function createGroupButtons(host) {
   /** @type {Map<string, { button: HTMLButtonElement, state: HTMLElement, play: HTMLButtonElement }>} */
   let rows = new Map();
 
-  /** @param {Snapshot} snap @param {Map<string, string>} sounds */
-  function build(snap, sounds) {
+  /** What a group is called. @param {Snapshot['groups'][number]} g @param {Map<string, string>} sounds @param {boolean} characters */
+  const nameOf = (g, sounds, characters) => (characters ? g.label : sounds.get(g.instrument) || g.instrument);
+
+  /** @param {Snapshot} snap @param {Map<string, string>} sounds @param {boolean} characters */
+  function build(snap, sounds, characters) {
     rows = new Map();
     list.replaceChildren(...snap.groups.map((g, index) => {
       const state = h('span', { className: 'group-state' });
@@ -37,8 +43,8 @@ export function createGroupButtons(host) {
         h('kbd', { text: index < 9 ? String(index + 1) : '' }),
         h('span', { className: 'swatch' }),
         h('span', { className: 'group-words' }, [
-          h('span', { className: 'group-name', text: g.label }),
-          h('span', { className: 'group-sound', text: sounds.get(g.instrument) || g.instrument })
+          h('span', { className: 'group-name', text: nameOf(g, sounds, characters) }),
+          characters && h('span', { className: 'group-sound', text: sounds.get(g.instrument) || g.instrument })
         ]),
         state
       ]);
@@ -60,12 +66,14 @@ export function createGroupButtons(host) {
    * @param {Snapshot} snap
    * @param {Map<string, string>} sounds
    * @param {boolean} [started]  False until the sound is on: nothing can be played yet.
+   * @param {boolean} [characters]  False on a stage that does not show the groups' dancers.
    */
-  function update(snap, sounds, started = true) {
-    const next = snap.songId + '|' + snap.groups.map((g) => g.id + '=' + g.label + '=' + g.instrument + '=' + g.color).join(',');
+  function update(snap, sounds, started = true, characters = true) {
+    const next = snap.songId + '|' + characters + '|' +
+      snap.groups.map((g) => g.id + '=' + g.label + '=' + g.instrument + '=' + (sounds.get(g.instrument) || '') + '=' + g.color).join(',');
     if (next !== signature) {
       signature = next;
-      build(snap, sounds);
+      build(snap, sounds, characters);
     }
     for (const g of snap.groups) {
       const row = rows.get(g.id);
@@ -75,7 +83,7 @@ export function createGroupButtons(host) {
       setClass(row.button, 'resting', g.resting);
       setClass(row.button, 'earned', g.earned);
       setText(row.state, groupState(g));
-      const words = (g.repeating ? 'Stop ' : 'Play ') + g.label;
+      const words = (g.repeating ? 'Stop ' : 'Play ') + nameOf(g, sounds, characters);
       setText(row.play, g.repeating ? '■' : '▶');
       setAttr(row.play, 'aria-label', words);
       setAttr(row.play, 'title', words);

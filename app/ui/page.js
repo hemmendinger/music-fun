@@ -23,10 +23,15 @@ import { createComputerKeys, KEY_LABELS } from './keys.js';
 const SONG_KEY = 'music-fun.song';
 const STAGE_KEY = 'music-fun.stage';
 
-/** The stages to choose from. The first is shown until another is chosen. */
+/**
+ * The stages to choose from. The first is shown until another is chosen.
+ * characters: the stage shows each group's dancers. Where it does not, the
+ * page calls a group by its sound ("Keyboard riff"), not by dancers that are
+ * nowhere to be seen ("Cat swimmers").
+ */
 export const STAGES = [
-  { id: 'dancers', label: 'Dancers' },
-  { id: 'kittens', label: 'Kittens' }
+  { id: 'dancers', label: 'Dancers', characters: true },
+  { id: 'kittens', label: 'Kittens', characters: false }
 ];
 
 /** The stage chosen on an earlier visit, or the first one. @param {Storage | null} storage */
@@ -217,8 +222,9 @@ export function createPage(root, options = {}) {
     if (snap.songId && songSelect.value !== snap.songId) songSelect.value = snap.songId;
     setHidden(songChooser, snap.songs.length < 2);
 
-    groups.update(snap, sounds, started);
-    part.update(snap, { started, sounds });
+    const characters = (STAGES.find((stage) => stage.id === stageId) || STAGES[0]).characters;
+    groups.update(snap, sounds, started, characters);
+    part.update(snap, { started, sounds, characters });
     sections.update(snap);
     // Folded away, the options wait until they are opened.
     if (/** @type {HTMLDetailsElement} */ (optionsPanel.element).open) optionsPanel.update(snap);
@@ -303,6 +309,8 @@ export function createPage(root, options = {}) {
       // The choice is simply not kept.
     }
     if (options.onStage) options.onStage(stageId);
+    // The groups are named differently from stage to stage.
+    render();
   }
 
   return {

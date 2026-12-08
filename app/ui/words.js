@@ -17,6 +17,7 @@ import { noteName } from '../core/notes.js';
  * @typedef {object} PromptInfo
  * @property {boolean} started       Start has been clicked and the sound is on.
  * @property {Record<string, string>} keys  The computer key shown for each button: repeat, preview, ...
+ * @property {boolean} [characters]  False on a stage that does not show the groups' dancers (the kittens).
  */
 
 /** "A3", "A3 and E4", "A3, C4 and E4". @param {number[]} notes */
@@ -74,7 +75,8 @@ export function promptFor(snap, info) {
   if (group.resting) {
     return {
       tone: 'free',
-      text: 'This group has nothing to play ' + inSection(section ? section.label : '') + '. Any key moves the dancers.'
+      text: 'This group has nothing to play ' + inSection(section ? section.label : '') +
+        (info.characters === false ? '. Any key lights its kitten.' : '. Any key moves the dancers.')
     };
   }
 

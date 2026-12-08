@@ -17,6 +17,7 @@ const FLASH_MS = 300;
  * @typedef {object} PartContext
  * @property {boolean} started
  * @property {Map<string, string>} sounds  instrument id -> its name.
+ * @property {boolean} [characters]  False on a stage that does not show the groups' dancers.
  */
 
 /**
@@ -100,12 +101,13 @@ export function createPartPanel(host) {
     const section = snap.sections.find((item) => item.current);
     const lesson = snap.lesson && sel && snap.lesson.groupId === sel.id ? snap.lesson : null;
 
-    const said = promptFor(snap, { started: ctx.started, keys: host.keys });
+    const characters = ctx.characters !== false;
+    const said = promptFor(snap, { started: ctx.started, keys: host.keys, characters });
     setText(prompt, said.text);
     setAttr(prompt, 'data-tone', said.tone);
 
     const title = group
-      ? [group.label, ctx.sounds.get(group.instrument) || group.instrument, section ? section.label : ''].filter(Boolean).join(' · ') +
+      ? [characters ? group.label : '', ctx.sounds.get(group.instrument) || group.instrument, section ? section.label : ''].filter(Boolean).join(' · ') +
         (lesson ? ' · Lesson' : '')
       : 'No group chosen';
     setText(heading, title);

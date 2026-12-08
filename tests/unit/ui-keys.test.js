@@ -189,6 +189,39 @@ test('drum letters: only with the option on, played on the drum group with their
   assert.equal(before.keys.keyDown(key('KeyA')), false, 'nothing before Start');
 });
 
+test('the page in a container: on the kitten stage a group goes by its sound, not by dancers that are not there', () => {
+  const rig = makeRig();
+  const root = document.createElement('div');
+  const page = createPage(root, { storage: null });
+  const list = instrumentsFromPatches();
+  page.setSession(rig.session, list);
+  page.setStarted(true);
+  page.render();
+  // A sound with no name of its own goes by its id, as the "pad" of the test song does.
+  const soundOf = (id) => (list.find((item) => item.id === id) || { label: id }).label;
+  const names = () => [...root.querySelectorAll('button.group .group-name')].map((node) => node.textContent);
+  const sounds = () => [...root.querySelectorAll('button.group .group-sound')].map((node) => node.textContent);
+  const heading = () => page.parts.part.parts.heading.textContent;
+  const playWords = () => /** @type {HTMLButtonElement} */ (page.parts.groups.playButtonOf('bass')).getAttribute('aria-label');
+
+  assert.deepEqual(names(), ['Bass people', 'Lead people', 'Drum people', 'Pad people']);
+  assert.equal(sounds()[0], soundOf('bass'));
+  assert.equal(heading(), 'Bass people · ' + soundOf('bass') + ' · A');
+  assert.equal(playWords(), 'Play Bass people');
+
+  page.setStage('kittens');
+  assert.deepEqual(names(), ['bass', 'lead', 'drums', 'pad'].map(soundOf), 'each group is named by its sound');
+  assert.deepEqual(sounds(), [], 'the sound is not written twice');
+  assert.equal(heading(), soundOf('bass') + ' · A');
+  assert.equal(playWords(), 'Play ' + soundOf('bass'));
+  assert.ok(!String(root.textContent).includes('people'), 'no dancer name is left anywhere on the page');
+  assert.equal(/** @type {HTMLButtonElement} */ (page.parts.groups.buttonOf('bass')).getAttribute('aria-pressed'), 'true', 'the chosen group is still marked');
+
+  page.setStage('dancers');
+  assert.deepEqual(names(), ['Bass people', 'Lead people', 'Drum people', 'Pad people'], 'and back again with the dancers');
+  assert.equal(heading(), 'Bass people · ' + soundOf('bass') + ' · A');
+});
+
 test('the page in a container: it builds, shows the session, and goes to Stage only and back', async () => {
   const rig = makeRig();
   const root = document.createElement('div');

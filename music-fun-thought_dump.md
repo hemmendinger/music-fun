@@ -26,3 +26,26 @@ Maybe reads hand and finger motions and interprets them somehow
 
 require some modification of the projector 'trigger' which isnt too complicated
 i could get a half dozen vintage slide projectors cheap and connect them to software
+
+## ideas by claude
+
+For the "Tune this sound" panel, so a sound can be tuned by ear without playing the keyboard:
+
+- Play a short test note every time a slider moves, so each change is heard at once. A tick box switches it off.
+- A "Hold to hear the starting settings" button: while it is held, the sound goes back to where it began, so the tuned sound and the original can be compared.
+- A plain sentence under each slider saying what it does. Written for the bass and keyboard riff (slider names as the app shows them):
+  - Octave: Moves the whole sound up or down by whole octaves.
+  - Tone: Buzzy is full. Hollow is thinner and hollow.
+  - Extra low layer: Adds a deeper tone an octave below, for weight.
+  - Brightness: Left is dull and muffled, right is bright and buzzy.
+  - Squelch: How nasal the tone is. Far right it starts to whistle.
+  - Wah depth: How far each note opens up at its start. This is the size of the pluck or the wah.
+  - Wah opening time: How slowly that opening happens. Left is a snap, right is a slow wah.
+  - Wah closing time: How long the note takes to close down again after opening.
+  - Wah held open: How open the note stays while you hold the key.
+  - Fade out: How long the note rings after you let go.
+  - Slide time: How slowly the bass slides from one held note to the next.
+  - Grit: Adds grit. Right is rougher.
+  - Echo amount: How loud the echo is.
+  - Echo repeats: How many times the echo repeats.
+  - Volume: How loud this sound is compared with the others.

@@ -94,7 +94,7 @@ export function alignOrigin(lastNoteTime, lastNoteAt, stepSeconds) {
  * }} options
  */
 export function createLoopScheduler({ transport, lookahead = 0.12, onNote, onBeat }) {
-  /** @type {Map<string, { fromStep: number, loop: Loop | null }[]>} */
+  /** @type {Map<string, { fromStep: number, loop: Loop | null, anchor: number }[]>} */
   const changes = new Map();
   /** @type {WeakMap<Loop, Map<number, PartNote[]>>} */
   const byPlace = new WeakMap();
@@ -115,13 +115,13 @@ export function createLoopScheduler({ transport, lookahead = 0.12, onNote, onBea
     return index.get(place) || [];
   }
 
-  /** @returns {Loop | null} */
-  function loopAt(id, step) {
+  /** The change that holds for `id` at this step, or null. */
+  function changeAt(id, step) {
     const list = changes.get(id);
     if (!list) return null;
     let found = null;
     for (const change of list) {
-      if (change.fromStep <= step) found = change.loop;
+      if (change.fromStep <= step) found = change;
       else break;
     }
     return found;
@@ -146,9 +146,10 @@ export function createLoopScheduler({ transport, lookahead = 0.12, onNote, onBea
     }
     if (!onNote) return;
     for (const id of changes.keys()) {
-      const loop = loopAt(id, step);
+      const change = changeAt(id, step);
+      const loop = change && change.loop;
       if (!loop || !(loop.steps > 0)) continue;
-      for (const note of notesAt(loop, mod(step, loop.steps))) onNote(id, note, when, step);
+      for (const note of notesAt(loop, mod(step - change.anchor, loop.steps))) onNote(id, note, when, step);
     }
   }
 
@@ -159,10 +160,11 @@ export function createLoopScheduler({ transport, lookahead = 0.12, onNote, onBea
      * @param {string} id
      * @param {Loop | null} loop
      * @param {number} fromStep
+     * @param {number} [anchor]  The global step on which the loop's own step 0 falls. Default 0.
      */
-    queue(id, loop, fromStep) {
+    queue(id, loop, fromStep, anchor = 0) {
       const list = (changes.get(id) || []).filter((change) => change.fromStep < fromStep);
-      list.push({ fromStep, loop });
+      list.push({ fromStep, loop, anchor });
       changes.set(id, list);
     },
     /**
@@ -194,7 +196,8 @@ export function createLoopScheduler({ transport, lookahead = 0.12, onNote, onBea
      * @param {number} step  A global step.
      */
     isPlaying(id, step) {
-      return loopAt(id, step) !== null;
+      const change = changeAt(id, step);
+      return !!change && change.loop !== null;
     },
     clear() {
       changes.clear();

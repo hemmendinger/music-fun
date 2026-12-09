@@ -48,7 +48,8 @@ export function createSections(host) {
       if (!row) continue;
       setAttr(row.button, 'aria-pressed', section.current ? 'true' : 'false');
       setAttr(row.button, 'data-waiting', section.waiting ? 'true' : null);
-      setText(row.note, section.waiting ? 'starts at the next bar' : section.current ? 'now' : '');
+      const wait = section.waitBars > 1 ? 'starts in ' + section.waitBars + ' bars' : 'starts at the next bar';
+      setText(row.note, section.waiting ? wait : section.current ? 'now' : '');
     }
     const anyRepeating = snap.groups.some((g) => g.repeating);
     setText(clockText, snap.clock.running ? 'Bar ' + snap.clock.bar + ' · Beat ' + snap.clock.beat : 'Stopped: nothing is repeating');

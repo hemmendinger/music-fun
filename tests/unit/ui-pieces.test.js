@@ -295,6 +295,10 @@ test('sections: one button each, the current one marked, a waiting one says when
   update();
   assert.equal(b.dataset.waiting, 'true');
   assert.equal(b.querySelector('.section-note')?.textContent, 'starts at the next bar');
+  const far = rig.snap();
+  far.sections[1].waitBars = 3;
+  sections.update(far);
+  assert.equal(b.querySelector('.section-note')?.textContent, 'starts in 3 bars', 'a longer section counts its bars down');
   rig.runTo(14.1);
   update();
   assert.equal(b.getAttribute('aria-pressed'), 'true', 'at the bar line it is the current one');

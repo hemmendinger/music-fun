@@ -1,6 +1,11 @@
 // @ts-check
 // The shared clock: repeats that start and stop on it, the notes and beats
-// it reports, and section changes that wait for its bar line.
+// it reports, and section changes that wait for the section to end.
+//
+// A section is a part of the song with a length in bars. While the clock runs
+// the section goes round and round; ctx.sectionStart is the step where it
+// began, and every repeat counts its place from there. A change of section
+// waits for the round to end, and the new section starts from its first bar.
 
 import { partOf } from '../core/song.js';
 import { alignOrigin } from '../core/transport.js';
@@ -34,12 +39,14 @@ export function clockParts(ctx) {
         transport.start(now.audio + BUTTON_LEAD);
         fromStep = 0;
       }
+      // The clock starts at the top of the section.
+      ctx.sectionStart = 0;
     } else {
       // What lies inside the lookahead has already gone to the engine.
       const from = now.audio + LOOKAHEAD;
       fromStep = ctx.options.loopEntry === 'nextStep' ? transport.nextStep(from) : transport.nextBarStep(from);
     }
-    ctx.scheduler.queue(g.id, loop, fromStep);
+    ctx.scheduler.queue(g.id, loop, fromStep, ctx.sectionStart);
     g.repeating = true;
     g.lastLoopStep = null;
     ctx.stage.setGroupState(g.id, { looping: true });
@@ -149,23 +156,37 @@ export function clockParts(ctx) {
     if (ctx.pending) {
       // A second choice replaces the first: put back what was queued.
       for (const g of ctx.groups) {
-        if (g.repeating && g.part) ctx.scheduler.queue(g.id, loopOf(g.part, steps(ctx, g.part)), ctx.pending.step);
+        if (g.repeating && g.part) ctx.scheduler.queue(g.id, loopOf(g.part, steps(ctx, g.part)), ctx.pending.step, ctx.sectionStart);
       }
       ctx.pending = null;
     }
     if (id === ctx.sectionId) return;
-    ctx.pending = { sectionId: id, step: transport.nextBarStep(ctx.now.audio + LOOKAHEAD) };
+    ctx.pending = { sectionId: id, step: sectionEndStep(ctx.now.audio + LOOKAHEAD) };
     queueSectionChange();
   }
 
-  /** Tells the scheduler what each repeat does at the waiting bar line. */
+  /**
+   * The step where the section playing now next comes to its end: the first
+   * one at or after this time. A section of 4 bars ends every 4 bars, counted
+   * from where it began.
+   * @param {number} time
+   */
+  function sectionEndStep(time) {
+    const { song, transport } = ctx;
+    const section = song && Array.isArray(song.sections) ? song.sections.find((item) => item.id === ctx.sectionId) : null;
+    const round = Math.max(1, section && section.bars > 0 ? section.bars : 1) * transport.barSteps;
+    const rounds = Math.ceil((transport.stepAt(time) - ctx.sectionStart) / round - EPSILON / round);
+    return ctx.sectionStart + Math.max(0, rounds) * round;
+  }
+
+  /** Tells the scheduler what each repeat does when the waiting section starts: its part there, from the top. */
   function queueSectionChange() {
     const { pending } = ctx;
     if (!pending || !ctx.song) return;
     for (const g of ctx.groups) {
       if (!g.repeating) continue;
       const next = carriedPart(g, pending.sectionId);
-      ctx.scheduler.queue(g.id, next ? loopOf(next, steps(ctx, next)) : null, pending.step);
+      ctx.scheduler.queue(g.id, next ? loopOf(next, steps(ctx, next)) : null, pending.step, pending.step);
     }
   }
 
@@ -209,6 +230,8 @@ export function clockParts(ctx) {
     ctx.scheduler.advance(now.audio);
     ctx.loopVoices = ctx.loopVoices.filter((item) => item.end >= now.audio);
     if (ctx.pending && transport.running && transport.stepAt(now.audio) >= ctx.pending.step - EPSILON) {
+      // The new section begins here: its repeats count their place from this step.
+      ctx.sectionStart = ctx.pending.step;
       applySection(ctx.pending.sectionId);
     }
   }

@@ -117,6 +117,18 @@ test('a change queued at a bar line takes over exactly there', () => {
   assert.equal(scheduler.isPlaying('x', 50), false);
 });
 
+test('a loop given an anchor counts its place from that step, not from step 0', () => {
+  const { transport, scheduler, notes } = setUp();
+  transport.start(0);
+  const four = { notes: [{ at: 0, note: 1 }, { at: 16, note: 2 }, { at: 32, note: 3 }, { at: 48, note: 4 }], steps: 64 };
+  scheduler.queue('top', four, 32, 32);  // starts at bar 3, from its own first bar
+  scheduler.queue('place', four, 32);    // starts at bar 3, at the place the clock has reached
+  for (let t = 0; t <= 24; t += 0.025) scheduler.advance(t);
+  const of = (id) => notes.filter((n) => n.id === id).slice(0, 5).map((n) => n.step + ':' + n.note);
+  assert.deepEqual(of('top'), ['32:1', '48:2', '64:3', '80:4', '96:1']);
+  assert.deepEqual(of('place'), ['32:3', '48:4', '64:1', '80:2', '96:3']);
+});
+
 test('a later change replaces one queued for the same bar', () => {
   const { transport, scheduler, notes } = setUp();
   transport.start(0);

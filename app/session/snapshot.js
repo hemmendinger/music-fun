@@ -15,8 +15,9 @@ const copyMoments = (moments) => moments.map((moment) => ({ at: moment.at, notes
  * @property {{ id: string, title: string }[]} songs
  * @property {string | null} songId
  * @property {string[]} problems
- * @property {{ id: string, label: string, bars: number, current: boolean, waiting: boolean }[]} sections
- *   waiting: chosen, and waiting for the next bar line to start.
+ * @property {{ id: string, label: string, bars: number, current: boolean, waiting: boolean, waitBars: number }[]} sections
+ *   waiting: chosen, and waiting for the section playing now to end.
+ *   waitBars: while waiting, the bars until it starts, counting the one playing now; else 0.
  * @property {{ id: string, label: string, color: string, instrument: string, selected: boolean,
  *   repeating: boolean, resting: boolean, earned: boolean, inLesson: boolean,
  *   progress: { index: number, total: number, rounds: number } }[]} groups
@@ -59,7 +60,8 @@ export function buildSnapshot(s) {
       label: section.label,
       bars: section.bars,
       current: section.id === s.sectionId,
-      waiting: !!s.pending && s.pending.sectionId === section.id
+      waiting: !!s.pending && s.pending.sectionId === section.id,
+      waitBars: !!s.pending && s.pending.sectionId === section.id ? waitBars(s, running) : 0
     })),
     groups: s.groups.map((g) => ({
       id: g.id,
@@ -90,7 +92,7 @@ function selectedView(s, running, nowStep) {
   const moments = g.follow.moments;
   let repeatMoment = null;
   if (g.repeating && running && g.part && nowStep >= 0 && s.scheduler.isPlaying(g.id, nowStep)) {
-    const place = mod(nowStep, partSteps(s.song, g.part));
+    const place = mod(nowStep - (s.sectionStart || 0), partSteps(s.song, g.part));
     repeatMoment = momentAt(moments, place, true);
   }
   const inLesson = !!s.lesson && s.lesson.groupId === g.id;
@@ -105,6 +107,13 @@ function selectedView(s, running, nowStep) {
     repeatMoment,
     listening: inLesson && s.lesson.lesson.stage === 'listen'
   };
+}
+
+/** The bars until the waiting section starts, counting the bar playing now. */
+function waitBars(s, running) {
+  if (!running) return 1;
+  const left = (s.pending.step - s.transport.stepAt(s.now.audio)) / s.transport.barSteps;
+  return Math.max(1, Math.ceil(left - 1e-6));
 }
 
 function clockView(s) {

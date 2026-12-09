@@ -68,7 +68,8 @@ export const NO_PART = Object.freeze({ bars: 1, notes: /** @type {any} */ (Objec
  * @property {string[]} problems
  * @property {Song | null} song
  * @property {string | null} sectionId
- * @property {null | { sectionId: string, step: number }} pending  A section change waiting for its bar line.
+ * @property {null | { sectionId: string, step: number }} pending  A section change waiting for the section playing now to end.
+ * @property {number} sectionStart  The step where the section playing now began; repeats count their place from it.
  * @property {GroupState[]} groups
  * @property {string | null} selectedId
  * @property {import('../core/transport.js').Transport} transport

@@ -67,6 +67,7 @@ export function createSession(args) {
     song: null,
     sectionId: null,
     pending: null,
+    sectionStart: 0,
     groups: [],
     selectedId: null,
     transport,
@@ -91,6 +92,7 @@ export function createSession(args) {
     const sections = Array.isArray(song.sections) ? song.sections : [];
     ctx.sectionId = sections.length ? sections[0].id : null;
     ctx.pending = null;
+    ctx.sectionStart = 0;
     ctx.groups = groupList.map(ctx.makeGroup);
     ctx.selectedId = ctx.groups.length ? ctx.groups[0].id : null;
     for (const g of ctx.groups) {

@@ -139,8 +139,11 @@ export function createPartPanel(host) {
     lastVerdictAt = verdict ? verdict.timeMs : NaN;
     lastNext = next;
 
+    // The keys of the box being played get an outline in the same colour as that box.
+    const sounding = playing >= 0 && moments[playing] ? moments[playing].notes : [];
     kb.update({
       wanted: sel && snap.options.hints !== false && next >= 0 ? sel.wanted : [],
+      sounding,
       names: snap.options.keyNames !== false,
       held: sel ? sel.held : [],
       wrong: verdict && verdict.type === 'wrong' ? verdict : null

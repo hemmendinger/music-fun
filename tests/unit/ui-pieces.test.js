@@ -31,6 +31,10 @@ const lit = (panel) => {
   const kb = panel.parts.keyboardOf();
   return [...kb.element.querySelectorAll('.key.lit')].map((key) => Number(key.dataset.note));
 };
+const outlined = (panel) => {
+  const kb = panel.parts.keyboardOf();
+  return [...kb.element.querySelectorAll('.key.sounding')].map((key) => Number(key.dataset.note)).sort((a, b) => a - b);
+};
 
 test('group buttons: number, colour, name, sound, and each state at a glance', () => {
   const rig = makeRig();
@@ -165,22 +169,29 @@ test('the part: a heading, numbered boxes with key names, and the next one marke
   assert.equal(panel.parts.prompt.dataset.tone, 'wrong');
 });
 
-test('the part: while it repeats or is previewed, the box being played is marked', () => {
+test('the part: while it repeats or is previewed, the box being played is marked and its keys are outlined', () => {
   const { rig, panel, update } = partRig();
+  const keysOf = (box) => rig.snap().selected.moments[box].notes;
+  assert.deepEqual(outlined(panel), [], 'nothing is outlined while the page plays nothing');
   rig.session.preview();
   rig.runTo(10.7);
   update();
   assert.deepEqual(marked(panel, 'playing'), [1]);
+  assert.deepEqual(outlined(panel), keysOf(1), 'the keys of the box being previewed are outlined');
+  assert.deepEqual(lit(panel), keysOf(0), 'and the lit key is still the one to press next');
   assert.equal(panel.parts.preview.textContent, 'Stop,');
   panel.parts.preview.click();
   update();
   assert.equal(rig.snap().preview.playing, false, 'Stop stops the preview');
   assert.deepEqual(marked(panel, 'playing'), []);
+  assert.deepEqual(outlined(panel), [], 'the outline goes when the preview stops');
 
   rig.playRows(bassRows(11));
   rig.runTo(14.1);
   update();
   assert.deepEqual(marked(panel, 'playing'), [2], 'the repeat is on the third box at 14.1 s');
+  assert.deepEqual(outlined(panel), keysOf(2), 'and the outline is on the keys of that box');
+  assert.deepEqual(lit(panel), keysOf(0), 'while the lit key stays on the key to press next');
   assert.equal(panel.parts.repeat.getAttribute('aria-pressed'), 'true');
   assert.equal(panel.parts.repeat.querySelector('.words')?.textContent, 'Repeat: on');
 });
@@ -199,6 +210,17 @@ test('the keyboard picture: F2 to C5, black keys, C names, a dot on C4, and only
   kb.update({ wanted: [60], held: [], wrong: { note: 50, timeMs: 1 } });
   assert.ok(!kb.keyOf(57)?.classList.contains('lit') && !kb.keyOf(57)?.classList.contains('held'));
   assert.ok(kb.keyOf(60)?.classList.contains('lit'));
+
+  // A key the page plays by itself is outlined, whatever else the key shows.
+  kb.update({ wanted: [60], held: [], wrong: null, sounding: [60, 61] });
+  assert.ok(kb.keyOf(60)?.classList.contains('sounding') && kb.keyOf(60)?.classList.contains('lit'));
+  assert.ok(kb.keyOf(61)?.classList.contains('sounding'));
+  assert.equal(kb.element.getAttribute('data-sounding'), '60 61');
+  assert.ok(kb.keyOf(61)?.parentNode === kb.keyOf(42)?.parentNode, 'a black key stays among the black keys');
+  kb.update({ wanted: [60], held: [], wrong: null });
+  assert.equal(kb.element.querySelectorAll('.key.sounding').length, 0, 'left out, no key is outlined');
+  assert.equal(kb.element.getAttribute('data-sounding'), null);
+  assert.equal(kb.element.querySelectorAll('.key').length, 32, 'and every key is still there');
 });
 
 test('the keyboard picture can name every key, and the option switches the names on and off', () => {

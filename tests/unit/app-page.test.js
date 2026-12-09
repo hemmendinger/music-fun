@@ -126,6 +126,7 @@ test('the whole page: Start, keys from a fake keyboard, the prompts, the repeat,
     assert.equal(first.querySelector('.group-state')?.textContent, 'Repeating');
     await until(() => /^Bar \d+ · Beat \d$/.test(String($('.clock-text').textContent)), 'the clock to run');
     await until(() => doc.querySelectorAll('.box.playing').length === 1, 'the box being repeated to be marked');
+    await until(() => doc.querySelectorAll('.key.sounding').length === 1, 'the key being repeated to be outlined');
     await wait(400);
     shot('app-page-repeating', canvas);
 

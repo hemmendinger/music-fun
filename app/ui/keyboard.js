@@ -2,8 +2,9 @@
 // A picture of the keyboard: white and black keys from the lowest to the
 // highest of options.keyboard, with a dot on C4. Every key can carry its name;
 // with names switched off only the C keys do. It lights the keys to press
-// next, shows the keys held down and flashes a wrong key. It only shows:
-// clicking it plays nothing.
+// next, shows the keys held down and flashes a wrong key. A key the page is
+// playing by itself (a repeat, a preview) gets an outline, so the lit keys
+// keep their one meaning. It only shows: clicking it plays nothing.
 
 import { svg, setClass, setAttr } from './dom.js';
 import { noteName, isBlackKey, pitchClass } from '../core/notes.js';
@@ -18,9 +19,10 @@ const FLASH_MS = 350;
 /**
  * @typedef {object} KeyboardView
  * @property {SVGElement} element
- * @property {(state: { wanted: number[], held: number[], wrong: { note: number, timeMs: number } | null, names?: boolean }) => void} update
+ * @property {(state: { wanted: number[], held: number[], wrong: { note: number, timeMs: number } | null, names?: boolean, sounding?: number[] }) => void} update
  *   wanted: keys to light (empty when hints are off). wrong: the latest wrong key, flashed once per timeMs.
  *   names: true writes every key's name on it; false names only the C keys. Left out, nothing changes.
+ *   sounding: keys the page is playing by itself right now, outlined. Left out, none is.
  * @property {(note: number) => SVGElement | undefined} keyOf  For tests.
  * @property {string} range  "41-72".
  */
@@ -81,6 +83,8 @@ export function createKeyboard(range) {
   let lit = new Set();
   /** @type {Set<number>} */
   let down = new Set();
+  /** @type {Set<number>} */
+  let ringed = new Set();
   let lastWrongAt = -Infinity;
   /** @type {any} */
   let flashTimer = 0;
@@ -95,10 +99,17 @@ export function createKeyboard(range) {
     return next;
   }
 
-  function update({ wanted, held, wrong, names }) {
+  function update({ wanted, held, wrong, names, sounding }) {
     if (names !== undefined) setClass(root, 'named', !!names);
     lit = mark(lit, wanted || [], 'lit');
     down = mark(down, held || [], 'held');
+    const before = ringed;
+    ringed = mark(ringed, sounding || [], 'sounding');
+    // Drawn last among its own colour of key, so no neighbour covers half its outline.
+    for (const n of ringed) {
+      const key = keys.get(n);
+      if (key && !before.has(n) && key.parentNode) key.parentNode.append(key);
+    }
     if (wrong && wrong.timeMs !== lastWrongAt) {
       lastWrongAt = wrong.timeMs;
       if (flashed) setClass(flashed, 'wrong', false);
@@ -111,6 +122,7 @@ export function createKeyboard(range) {
       }
     }
     setAttr(root, 'data-lit', [...lit].join(' ') || null);
+    setAttr(root, 'data-sounding', [...ringed].join(' ') || null);
   }
 
   return { element: root, update, keyOf: (n) => keys.get(n), range: low + '-' + high };

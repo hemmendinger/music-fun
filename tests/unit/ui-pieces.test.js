@@ -221,6 +221,43 @@ test('the keyboard picture: F2 to C5, black keys, C names, a dot on C4, and only
   assert.equal(kb.element.querySelectorAll('.key.sounding').length, 0, 'left out, no key is outlined');
   assert.equal(kb.element.getAttribute('data-sounding'), null);
   assert.equal(kb.element.querySelectorAll('.key').length, 32, 'and every key is still there');
+
+  // A key played again pulses again: each new playing swaps one pulse for the other, which starts it afresh.
+  const pulseOf = (note) => ['strike-a', 'strike-b'].filter((name) => kb.keyOf(note)?.classList.contains(name)).join();
+  kb.update({ wanted: [], held: [], wrong: null, sounding: [45], strike: 'first' });
+  const first = pulseOf(45);
+  assert.ok(first === 'strike-a' || first === 'strike-b', 'a key that starts to sound pulses');
+  kb.update({ wanted: [], held: [], wrong: null, sounding: [45], strike: 'first' });
+  assert.equal(pulseOf(45), first, 'the same playing does not pulse twice');
+  kb.update({ wanted: [], held: [], wrong: null, sounding: [45], strike: 'second' });
+  const second = pulseOf(45);
+  assert.ok(second && second !== first, 'the same key played again pulses again');
+  kb.update({ wanted: [], held: [], wrong: null, sounding: [48], strike: 'third' });
+  assert.equal(pulseOf(45), '', 'a key that stops sounding stops pulsing');
+  assert.equal(pulseOf(48), first);
+  kb.update({ wanted: [], held: [], wrong: null, sounding: [48] });
+  assert.equal(pulseOf(48), '', 'left out, nothing pulses');
+});
+
+test('the part: a box played again by the repeat pulses its key again', () => {
+  const { rig, panel, update } = partRig();
+  const kb = panel.parts.keyboardOf();
+  const pulseOf = (note) => ['strike-a', 'strike-b'].filter((name) => kb.keyOf(note)?.classList.contains(name)).join();
+  rig.playRows(bassRows(11));
+  rig.runTo(14.1);
+  update();
+  const [key] = rig.snap().selected.moments[2].notes;
+  const first = pulseOf(key);
+  assert.ok(first, 'the key of the box being played pulses');
+  rig.runTo(14.2);
+  update();
+  assert.equal(pulseOf(key), first, 'and not again while the same note goes on');
+  const round = rig.snap().selected.repeatRound;
+  rig.runTo(16.1);
+  update();
+  assert.equal(rig.snap().selected.repeatMoment, 2, 'one time round later the repeat is on the same box');
+  assert.equal(rig.snap().selected.repeatRound, round + 1);
+  assert.ok(pulseOf(key) && pulseOf(key) !== first, 'and its key pulses again');
 });
 
 test('the keyboard picture can name every key, and the option switches the names on and off', () => {

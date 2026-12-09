@@ -141,9 +141,12 @@ export function createPartPanel(host) {
 
     // The keys of the box being played get an outline in the same colour as that box.
     const sounding = playing >= 0 && moments[playing] ? moments[playing].notes : [];
+    // Each playing of a box has its own name, so the outline pulses when a key is played again.
+    const strike = playingHere ? 'preview ' + playing : playing >= 0 && sel ? 'repeat ' + sel.repeatRound + ' ' + playing : '';
     kb.update({
       wanted: sel && snap.options.hints !== false && next >= 0 ? sel.wanted : [],
       sounding,
+      strike,
       names: snap.options.keyNames !== false,
       held: sel ? sel.held : [],
       wrong: verdict && verdict.type === 'wrong' ? verdict : null

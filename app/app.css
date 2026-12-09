@@ -230,6 +230,12 @@ svg.keyboard { display: block; height: 80px; width: 100%; max-width: 760px; }
 .key.wrong, .key.black.wrong { fill: var(--bad); }
 /* A key the page is playing by itself: an outline in the colour of the box being played. */
 .key.sounding { stroke: var(--group); stroke-width: 3; }
+/* Each new note pulses the outline, so a key played twice in a row shows two presses.
+   The two pulses look the same: swapping one name for the other starts the pulse again. */
+@keyframes key-strike-a { from { stroke-width: 10; } }
+@keyframes key-strike-b { from { stroke-width: 10; } }
+.key.strike-a { animation: key-strike-a 220ms ease-out; }
+.key.strike-b { animation: key-strike-b 220ms ease-out; }
 .labels text { font: 600 9.5px system-ui, sans-serif; fill: #4a5160; pointer-events: none; }
 /* Every key's name, when that option is on; otherwise only the C keys are named. */
 .labels .other-name { display: none; }

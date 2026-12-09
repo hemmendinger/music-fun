@@ -65,6 +65,17 @@ test('the repeat plays the right notes at the right times, round after round', (
   rig.session.tick();
   assert.equal(rig.snap().selected.repeatMoment, 2, 'the repeat is on the third moment');
   assert.deepEqual(rig.snap().clock, { running: true, bar: 2, beat: 3 });
+
+  // The same moment one time round later has the next round's number, so the two can be told apart.
+  const round = rig.snap().selected.repeatRound;
+  assert.equal(typeof round, 'number');
+  rig.setTime(13.4);
+  rig.session.tick();
+  assert.equal(rig.snap().selected.repeatRound, round, 'the round stays the same within one time round');
+  rig.setTime(15.1);
+  rig.session.tick();
+  assert.equal(rig.snap().selected.repeatMoment, 2);
+  assert.equal(rig.snap().selected.repeatRound, round + 1);
 });
 
 test('free play: keys sound and move the dancers, but nothing is asked for and no key is wrong', () => {

@@ -19,10 +19,12 @@ const FLASH_MS = 350;
 /**
  * @typedef {object} KeyboardView
  * @property {SVGElement} element
- * @property {(state: { wanted: number[], held: number[], wrong: { note: number, timeMs: number } | null, names?: boolean, sounding?: number[] }) => void} update
+ * @property {(state: { wanted: number[], held: number[], wrong: { note: number, timeMs: number } | null, names?: boolean, sounding?: number[], strike?: string }) => void} update
  *   wanted: keys to light (empty when hints are off). wrong: the latest wrong key, flashed once per timeMs.
  *   names: true writes every key's name on it; false names only the C keys. Left out, nothing changes.
  *   sounding: keys the page is playing by itself right now, outlined. Left out, none is.
+ *   strike: a name for the playing of those keys, different for each new one. When it changes, the
+ *   outline pulses, so a key played twice in a row shows two presses. Left out, nothing pulses.
  * @property {(note: number) => SVGElement | undefined} keyOf  For tests.
  * @property {string} range  "41-72".
  */
@@ -85,6 +87,10 @@ export function createKeyboard(range) {
   let down = new Set();
   /** @type {Set<number>} */
   let ringed = new Set();
+  /** @type {string | undefined} */
+  let lastStrike;
+  // The pulse has two names that look the same: swapping one for the other starts it again.
+  let pulse = '';
   let lastWrongAt = -Infinity;
   /** @type {any} */
   let flashTimer = 0;
@@ -99,7 +105,7 @@ export function createKeyboard(range) {
     return next;
   }
 
-  function update({ wanted, held, wrong, names, sounding }) {
+  function update({ wanted, held, wrong, names, sounding, strike }) {
     if (names !== undefined) setClass(root, 'named', !!names);
     lit = mark(lit, wanted || [], 'lit');
     down = mark(down, held || [], 'held');
@@ -109,6 +115,15 @@ export function createKeyboard(range) {
     for (const n of ringed) {
       const key = keys.get(n);
       if (key && !before.has(n) && key.parentNode) key.parentNode.append(key);
+    }
+    if (strike === undefined) pulse = '';
+    else if (strike !== lastStrike) pulse = pulse === 'strike-a' ? 'strike-b' : 'strike-a';
+    lastStrike = strike;
+    for (const n of new Set([...before, ...ringed])) {
+      const key = keys.get(n);
+      if (!key) continue;
+      setClass(key, 'strike-a', ringed.has(n) && pulse === 'strike-a');
+      setClass(key, 'strike-b', ringed.has(n) && pulse === 'strike-b');
     }
     if (wrong && wrong.timeMs !== lastWrongAt) {
       lastWrongAt = wrong.timeMs;

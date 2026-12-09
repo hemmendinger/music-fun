@@ -24,11 +24,13 @@ const copyMoments = (moments) => moments.map((moment) => ({ at: moment.at, notes
  * @property {null | {
  *   id: string, label: string, moments: { at: number, notes: number[] }[], next: number, wanted: number[],
  *   held: number[], verdict: null | { type: 'hit' | 'wrong', note: number, timeMs: number },
- *   repeatMoment: number | null, listening: boolean
+ *   repeatMoment: number | null, repeatRound: number | null, listening: boolean
  * }} selected
  *   moments: of its part, or of the lesson's piece. next: index of the moment wanted next, -1 when none.
  *   wanted: the keys still wanted for it. held: every key down right now, low to high.
  *   repeatMoment: while its part repeats, the index of the moment the repeat is on.
+ *   repeatRound: which time round the part that moment belongs to, so with repeatMoment it names one
+ *   playing of one moment, even in a part with a single moment.
  *   listening: its lesson is playing a piece for the player to hear, so keys are not followed.
  * @property {{ running: boolean, bar: number, beat: number }} clock  bar and beat from 1, or 0 when stopped.
  * @property {null | { groupId: string, stage: string, kind: 'phrase' | 'whole', phrase: number, count: number }} lesson
@@ -91,9 +93,15 @@ function selectedView(s, running, nowStep) {
   if (!g) return null;
   const moments = g.follow.moments;
   let repeatMoment = null;
+  let repeatRound = null;
   if (g.repeating && running && g.part && nowStep >= 0 && s.scheduler.isPlaying(g.id, nowStep)) {
-    const place = mod(nowStep - (s.sectionStart || 0), partSteps(s.song, g.part));
+    const length = partSteps(s.song, g.part);
+    const since = nowStep - (s.sectionStart || 0);
+    const place = mod(since, length);
     repeatMoment = momentAt(moments, place, true);
+    // A place before the first moment still belongs to the round before.
+    const early = moments.length > 0 && place + 1e-6 < moments[0].at;
+    repeatRound = Math.floor(since / length + 1e-9) - (early ? 1 : 0);
   }
   const inLesson = !!s.lesson && s.lesson.groupId === g.id;
   return {
@@ -105,6 +113,7 @@ function selectedView(s, running, nowStep) {
     held: [...new Set(s.heldNotes.values())].sort((a, b) => a - b),
     verdict: g.verdict ? Object.assign({}, g.verdict) : null,
     repeatMoment,
+    repeatRound,
     listening: inLesson && s.lesson.lesson.stage === 'listen'
   };
 }

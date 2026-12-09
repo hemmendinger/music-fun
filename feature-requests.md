@@ -41,3 +41,8 @@ a different character.
 
 When a dancer moves onto a different step of its lane, that step lights
 up. The first effect of this kind; more platform effects may follow.
+
+## Other keyboards and larger key layouts (low priority)
+
+Support keyboards besides the AKM322, including ones with more keys, so
+the app and its keyboard picture fit a larger layout.

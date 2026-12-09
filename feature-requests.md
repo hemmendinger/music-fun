@@ -11,6 +11,13 @@ Each row of options in "tune this sound" gets its own gradient background.
 A mode for choosing what is shown on screen. Example: show only the
 animation window with the dancers, nothing else.
 
+## Performance window: stage alone, controls apart
+
+For performances: one window shows only the stage, with no controls at
+all, and the controls sit in a second window. The stage window can go
+on the screen or projector the audience sees while the controls stay
+with the performer. Close kin of the display layout mode above.
+
 ## Volume for each group
 
 A volume control for every group, so each one can be made louder or

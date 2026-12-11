@@ -4,7 +4,7 @@
 
 import { test, assert } from '../harness.js';
 import { makeRig, bassRows } from './session-fakes.test.js';
-import { createComputerKeys, isTyping, KEY_LABELS } from '../../app/ui/keys.js';
+import { createComputerKeys, isTyping, KEY_LABELS, DOUBLE_PRESS_MS } from '../../app/ui/keys.js';
 import { createPage } from '../../app/ui/page.js';
 import { instrumentsFromPatches, createSilentEngine } from '../../app/ui/silent-engine.js';
 
@@ -21,14 +21,17 @@ function key(code, extra = {}) {
 function keysRig(setup = {}, started = true) {
   const rig = makeRig(setup);
   let stageOnly = false;
+  /** @type {number[]} */
+  const gaps = [];
   const keys = createComputerKeys({
     run: (fn) => fn(rig.session),
     started: () => started,
     drumsOn: () => rig.snap().options.qwertyDrums,
     drumGroup: () => rig.session.drumGroupId(),
-    toggleStageOnly: () => { stageOnly = !stageOnly; }
+    toggleStageOnly: () => { stageOnly = !stageOnly; },
+    pressGap: (ms) => gaps.push(ms)
   });
-  return { rig, keys, stageOnly: () => stageOnly };
+  return { rig, keys, stageOnly: () => stageOnly, gaps };
 }
 
 test('computer keys: numbers choose a group, arrows the next or previous, brackets the section', () => {
@@ -71,13 +74,13 @@ test('computer keys: a number pressed twice quickly plays that group, and stops 
   assert.equal(rig.group('lead').repeating, false, 'twice again stops it');
 
   keys.keyDown(key('Digit1', { timeStamp: 3000 }));
-  keys.keyDown(key('Digit1', { timeStamp: 3000 + 401 }));
+  keys.keyDown(key('Digit1', { timeStamp: 3000 + DOUBLE_PRESS_MS + 1 }));
   assert.equal(rig.group('bass').repeating, false, 'too slow is two single presses');
-  keys.keyDown(key('Digit1', { timeStamp: 3600 }));
+  keys.keyDown(key('Digit1', { timeStamp: 3000 + DOUBLE_PRESS_MS + 150 }));
   assert.equal(rig.group('bass').repeating, true, 'but the next one pairs with the last');
   keys.keyDown(key('Digit1', { timeStamp: 4000 }));
-  keys.keyDown(key('Digit1', { timeStamp: 4100 }));
-  assert.equal(rig.group('bass').repeating, false);
+  keys.keyDown(key('Digit1', { timeStamp: 4000 + DOUBLE_PRESS_MS }));
+  assert.equal(rig.group('bass').repeating, false, 'exactly on the limit still counts');
 
   keys.keyDown(key('Digit3', { timeStamp: 5000 }));
   keys.keyDown(key('Digit1', { timeStamp: 5100 }));
@@ -97,6 +100,55 @@ test('computer keys: a number pressed twice quickly plays that group, and stops 
   before.keys.keyDown(key('Digit2', { timeStamp: 1100 }));
   assert.equal(before.rig.snap().selected?.id, 'lead');
   assert.equal(before.rig.group('lead').repeating, false, 'nothing plays before Start');
+});
+
+test('computer keys: a double press that stops a group puts the keyboard back on the group chosen before', () => {
+  const { rig, keys } = keysRig();
+  keys.keyDown(key('Digit3', { timeStamp: 1000 }));
+  keys.keyDown(key('Digit3', { timeStamp: 1200 }));
+  assert.equal(rig.group('drums').repeating, true);
+  assert.equal(rig.snap().selected?.id, 'drums', 'starting a group leaves it chosen');
+
+  keys.keyDown(key('Digit1', { timeStamp: 2000 }));
+  assert.equal(rig.snap().selected?.id, 'bass');
+  keys.keyDown(key('Digit3', { timeStamp: 3000 }));
+  assert.equal(rig.snap().selected?.id, 'drums', 'the first press still chooses at once');
+  keys.keyDown(key('Digit3', { timeStamp: 3200 }));
+  assert.equal(rig.group('drums').repeating, false, 'the drums stop');
+  assert.equal(rig.snap().selected?.id, 'bass', 'and the bass is chosen again');
+
+  // Stopping the group already chosen leaves it chosen.
+  keys.keyDown(key('Digit1', { timeStamp: 4000 }));
+  keys.keyDown(key('Digit1', { timeStamp: 4200 }));
+  assert.equal(rig.group('bass').repeating, true);
+  keys.keyDown(key('Digit1', { timeStamp: 5000 }));
+  keys.keyDown(key('Digit1', { timeStamp: 5200 }));
+  assert.equal(rig.group('bass').repeating, false);
+  assert.equal(rig.snap().selected?.id, 'bass');
+});
+
+test('computer keys: how far apart two presses of a number were is passed on, counted or not', () => {
+  const { keys, gaps } = keysRig();
+  keys.keyDown(key('Digit2', { timeStamp: 1000 }));
+  assert.deepEqual(gaps, [], 'one press has no gap');
+  keys.keyDown(key('Digit2', { timeStamp: 1180 }));
+  keys.keyDown(key('Digit2', { timeStamp: 2000 }));
+  keys.keyDown(key('Digit2', { timeStamp: 2000 + DOUBLE_PRESS_MS + 50 }));
+  keys.keyDown(key('Digit2', { timeStamp: 9000 }));
+  keys.keyDown(key('Digit3', { timeStamp: 9100 }));
+  assert.deepEqual(gaps, [180, DOUBLE_PRESS_MS + 50], 'a long wait or another number is not a try');
+
+  const page = createPage(document.createElement('div'), { storage: null });
+  const rig = makeRig();
+  page.setSession(rig.session, instrumentsFromPatches());
+  page.keys.keyDown(key('Digit2', { timeStamp: 1000 }));
+  page.keys.keyDown(key('Digit2', { timeStamp: 1212 }));
+  assert.ok(String(page.parts.details.gapText()).startsWith('212 ms apart: a double press. Up to ' + DOUBLE_PRESS_MS + ' ms counts.'), 'Details shows it');
+  page.keys.keyDown(key('Digit2', { timeStamp: 2000 }));
+  page.keys.keyDown(key('Digit2', { timeStamp: 2000 + DOUBLE_PRESS_MS + 40 }));
+  const text = String(page.parts.details.gapText());
+  assert.ok(text.startsWith((DOUBLE_PRESS_MS + 40) + ' ms apart: too slow to count.'), text);
+  assert.ok(text.endsWith('Last 2, newest last: 212, ' + (DOUBLE_PRESS_MS + 40) + ' ms.'), text);
 });
 
 test('computer keys: Preview, Repeat, Start over, Stage only and Esc', () => {

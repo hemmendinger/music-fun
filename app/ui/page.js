@@ -13,7 +13,7 @@ import { createSections } from './sections.js';
 import { createOptionsPanel } from './options.js';
 import { createTuningPanel } from './tuning.js';
 import { createDetailsPanel } from './details.js';
-import { createComputerKeys, KEY_LABELS } from './keys.js';
+import { createComputerKeys, KEY_LABELS, DOUBLE_PRESS_MS } from './keys.js';
 
 /** @typedef {import('../session.js').Session} Session */
 /** @typedef {import('../session/snapshot.js').Snapshot} Snapshot */
@@ -162,7 +162,7 @@ export function createPage(root, options = {}) {
   const tuning = createTuningPanel({ storage, clipboard: options.clipboard || null });
   const details = createDetailsPanel();
   const keyRows = [
-    ['1 to 9', 'choose a group; twice quickly plays it'], [KEY_LABELS.previousGroup + ' ' + KEY_LABELS.nextGroup, 'group before or after'],
+    ['1 to 9', 'choose a group; twice quickly plays or stops it'], [KEY_LABELS.previousGroup + ' ' + KEY_LABELS.nextGroup, 'group before or after'],
     [KEY_LABELS.preview, 'Preview'], [KEY_LABELS.previousSection + ' ' + KEY_LABELS.nextSection, 'section before or after'],
     [KEY_LABELS.repeat, 'Repeat'], [KEY_LABELS.startOver, 'Start over'],
     [KEY_LABELS.stageOnly, 'Stage only'], [KEY_LABELS.stop, 'Stop everything']
@@ -193,7 +193,8 @@ export function createPage(root, options = {}) {
       return drumGroup;
     },
     toggleStageOnly: () => setStageOnly(!stageOnly),
-    stop: stopAll
+    stop: stopAll,
+    pressGap: (ms) => details.pressGap(ms, DOUBLE_PRESS_MS)
   });
 
   // ---------- Drawing from the snapshot ----------

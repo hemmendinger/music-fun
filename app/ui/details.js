@@ -1,11 +1,13 @@
 // @ts-check
 // Details, as on the palette page: the device, the sound engine's state, a
-// level meter, the browser's output delay and the keyboard-to-page delay.
+// level meter, the browser's output delay, the keyboard-to-page delay, and
+// how far apart the last presses of the same number key were.
 // The meter and the facts are only worked out while the panel is open.
 
 import { h, setText, foldPanel } from './dom.js';
 
 const MAX_DELAYS = 100;
+const MAX_GAPS = 8;
 
 /** @param {number[]} values */
 function median(values) {
@@ -25,12 +27,14 @@ export function createDetailsPanel() {
   const engine = fact('Sound engine');
   const latency = fact('Browser\'s output delay');
   const midiDelay = fact('Keyboard to page');
+  const gapFact = fact('Same number twice');
   setText(device.dd, 'not started');
   setText(engine.dd, 'not started');
+  setText(gapFact.dd, 'press a group\'s number twice to see how far apart');
   body.append(
     h('h3', { text: 'Sound level' }),
     h('div', { className: 'meter', attrs: { role: 'img', 'aria-label': 'Sound level' } }, [fill]),
-    h('dl', { className: 'facts' }, [device, engine, latency, midiDelay].flatMap((f) => [f.dt, f.dd])),
+    h('dl', { className: 'facts' }, [device, engine, latency, midiDelay, gapFact].flatMap((f) => [f.dt, f.dd])),
     h('p', { className: 'note', text: 'The output delay is the browser\'s own estimate, and it is only part of the delay between key and ear. Trust your ears first.' })
   );
 
@@ -42,6 +46,8 @@ export function createDetailsPanel() {
   let data = null;
   /** @type {number[]} */
   const delays = [];
+  /** @type {number[]} */
+  const gaps = [];
   let raf = 0;
   /** @type {any} */
   let timer = 0;
@@ -100,6 +106,19 @@ export function createDetailsPanel() {
       delays.push(Math.max(0, ms));
       if (delays.length > MAX_DELAYS) delays.shift();
     },
+    /**
+     * Two presses of the same number key, this far apart. Shown at once, newest last.
+     * @param {number} ms @param {number} limit  The longest gap that counts as a double press.
+     */
+    pressGap(ms, limit) {
+      if (!Number.isFinite(ms)) return;
+      gaps.push(Math.round(ms));
+      if (gaps.length > MAX_GAPS) gaps.shift();
+      const newest = gaps[gaps.length - 1];
+      setText(gapFact.dd, newest + ' ms apart: ' + (newest <= limit ? 'a double press' : 'too slow to count') +
+        '. Up to ' + limit + ' ms counts.' + (gaps.length > 1 ? ' Last ' + gaps.length + ', newest last: ' + gaps.join(', ') + ' ms.' : ''));
+    },
+    gapText: () => gapFact.dd.textContent,
     updateFacts,
     stop() {
       clearInterval(timer);

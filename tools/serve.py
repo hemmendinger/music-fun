@@ -4,6 +4,9 @@
     python tools/serve.py          serves this project at http://127.0.0.1:8000/
     python tools/serve.py 8123     the same, on another port
 
+With no port on the command line, the PORT environment variable is used if it
+is set.
+
 It differs from "python -m http.server" in two ways that matter here. The
 browser is told never to keep old copies of the files, so a reload always
 shows the latest code. And script files are always sent with a type that the
@@ -52,10 +55,15 @@ def make_server(port, handler=Handler):
 
 
 def main():
+    # The port comes from the command line, or else from PORT, which is how a
+    # program that starts this server (the Claude app's preview, for one) says
+    # which port it has chosen. That lets several copies of the project each
+    # run their own server at the same time.
+    asked = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('PORT') or '8000'
     try:
-        port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+        port = int(asked)
     except ValueError:
-        print('The port must be a number, for example: python tools/serve.py 8123')
+        print(f'The port must be a number, not "{asked}". For example: python tools/serve.py 8123')
         return 2
     try:
         server = make_server(port)

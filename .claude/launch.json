@@ -4,9 +4,9 @@
     {
       "name": "music-fun",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["tools/serve.py", "8000"],
+      "runtimeArgs": ["tools/serve.py"],
       "port": 8000,
-      "url": "http://127.0.0.1:8000"
+      "autoPort": true
     }
   ]
 }

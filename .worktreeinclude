@@ -1,0 +1,7 @@
+# Files that git ignores, but that each new copy of the project (a git
+# worktree made by the Claude app) should still be given. Same pattern rules
+# as .gitignore. The files are copied once, when the copy is made.
+
+# Song files with real notes, so the songs can be played and tested in a copy.
+# Change them only in the main project folder: see AGENTS.md.
+*.local.js

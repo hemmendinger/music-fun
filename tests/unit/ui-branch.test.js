@@ -50,7 +50,7 @@ test('showing a branch fills the tag and the title, and main clears them again',
   doc.body.append(tag);
 
   showBranch(doc, tag, 'claude/kitten-colours', 'music-fun');
-  assert.equal(tag.textContent, 'claude/kitten-colours');
+  assert.equal(tag.textContent, 'branch: claude/kitten-colours');
   assert.equal(tag.hidden, false);
   assert.ok(tag.title.includes('claude/kitten-colours'), 'the tag says what it is when pointed at');
   assert.equal(doc.title, 'kitten-colours · music-fun');
@@ -94,7 +94,7 @@ test('the real page shows the branch the server reports', async () => {
     }
     const tag = /** @type {HTMLElement} */ (doc.querySelector('.top .branch-tag'));
     assert.ok(tag, 'the tag is in the top line');
-    assert.equal(tag.textContent, branchLabel(branch));
+    assert.equal(tag.textContent, branchLabel(branch) ? 'branch: ' + branchLabel(branch) : '');
     assert.equal(tag.hidden, branchLabel(branch) === '');
     assert.equal(tag.previousElementSibling && tag.previousElementSibling.tagName, 'H1', 'right after the heading');
   } finally {

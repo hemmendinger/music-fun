@@ -48,7 +48,8 @@ export async function askBranch(fetcher = (url) => fetch(url)) {
 }
 
 /**
- * Puts the branch in the tab's title and in the tag beside the heading.
+ * Puts the branch in the tab's title and in the tag beside the heading
+ * ("branch: dev").
  * @param {Document} doc
  * @param {HTMLElement} tag
  * @param {unknown} branch
@@ -56,7 +57,7 @@ export async function askBranch(fetcher = (url) => fetch(url)) {
  */
 export function showBranch(doc, tag, branch, title) {
   const label = branchLabel(branch);
-  tag.textContent = label;
+  tag.textContent = label ? 'branch: ' + label : '';
   tag.hidden = !label;
   if (label) tag.title = 'This page is showing the "' + label + '" branch of the project.';
   else tag.removeAttribute('title');

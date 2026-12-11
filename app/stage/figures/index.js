@@ -5,6 +5,7 @@
 import catSwimmer from './catSwimmer.js';
 import giraffeAthlete from './giraffeAthlete.js';
 import parrotRobot from './parrotRobot.js';
+import happyRobot from './happyRobot.js';
 import dinoSkeleton from './dinoSkeleton.js';
 import jackalMummy from './jackalMummy.js';
 import plain from './plain.js';
@@ -47,6 +48,7 @@ export const FIGURES = {
   catSwimmer,
   giraffeAthlete,
   parrotRobot,
+  happyRobot,
   dinoSkeleton,
   jackalMummy
 };

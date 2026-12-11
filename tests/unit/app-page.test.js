@@ -70,7 +70,7 @@ test('the whole page: Start, keys from a fake keyboard, the prompts, the repeat,
     chooser.dispatchEvent(new win.Event('change'));
     await wait(300);
     assert.deepEqual([...doc.querySelectorAll('button.group .group-name')].map((n) => n.textContent),
-      ['Giraffe athletes', 'Cat swimmers', 'Jackal mummies', 'Dino skeletons', 'Parrot robots']);
+      ['Giraffe athletes', 'Cat swimmers', 'Jackal mummies', 'Dino skeletons', 'Happy robots']);
     assert.equal($('.part-heading').textContent, 'Giraffe athletes · Bass · Part A');
 
     // A fake keyboard in place of Chrome's MIDI, then Start.

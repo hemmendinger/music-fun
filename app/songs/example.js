@@ -48,7 +48,7 @@ const song = {
     { id: 'keys',   label: 'Cat swimmers',     instrument: 'lead',   figure: 'catSwimmer',     color: '#e0457b' },
     { id: 'drums',  label: 'Jackal mummies',   instrument: 'drums',  figure: 'jackalMummy',    color: '#d8c9a8' },
     { id: 'guitar', label: 'Dino skeletons',   instrument: 'guitar', figure: 'dinoSkeleton',   color: '#9fb4d9' },
-    { id: 'voice',  label: 'Parrot robots',    instrument: 'voice',  figure: 'parrotRobot',    color: '#39c5a0' }
+    { id: 'voice',  label: 'Happy robots',     instrument: 'voice',  figure: 'happyRobot',     color: '#39c5a0' }
   ],
 
   // parts[group][section]. A part is a short pattern that repeats through its

@@ -17,7 +17,7 @@ test('the example song loads with no problems, as specified', () => {
     ['keys', 'Cat swimmers', 'lead', 'catSwimmer', '#e0457b'],
     ['drums', 'Jackal mummies', 'drums', 'jackalMummy', '#d8c9a8'],
     ['guitar', 'Dino skeletons', 'guitar', 'dinoSkeleton', '#9fb4d9'],
-    ['voice', 'Parrot robots', 'voice', 'parrotRobot', '#39c5a0']
+    ['voice', 'Happy robots', 'voice', 'happyRobot', '#39c5a0']
   ]);
 });
 

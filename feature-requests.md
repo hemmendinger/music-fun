@@ -23,11 +23,11 @@ with the performer. Close kin of the display layout mode above.
 A volume control for every group, so each one can be made louder or
 quieter on its own.
 
-## New animal for the Around the World voice group
+## New character for the voice group (done)
 
-Replace the parrot robots in Around the World with a different animal
-(which one is not decided). Keep the parrot robots: they stay in the
-character library for other songs.
+The voice group is now the happy robots: purple, facing out, with two
+eyes closed in happy arcs. The parrot robots stay in the character
+library for other songs.
 
 ## Library of characters and dances
 

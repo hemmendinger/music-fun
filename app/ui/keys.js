@@ -1,7 +1,8 @@
 // @ts-check
-// The computer keyboard: number keys choose a group, Esc stops everything,
-// and a few keys that are not letters work the buttons. With the "Drums on
-// the computer keys" option on, seven letters play the drum group.
+// The computer keyboard: number keys choose a group, and the same number
+// pressed twice quickly plays that group, as its play button does. Esc stops
+// everything, and a few keys that are not letters work the buttons. With the
+// "Drums on the computer keys" option on, seven letters play the drum group.
 //
 // Keys are matched by where they sit (event.code), so they stay in the same
 // place whatever the keyboard's language.
@@ -39,6 +40,9 @@ const ACTIONS = {
 const NEEDS_SOUND = new Set(['preview', 'repeat']);
 
 export const DRUM_INPUT = 'computer';
+
+/** The same number key again within this long is a double press. */
+export const DOUBLE_PRESS_MS = 400;
 
 /**
  * @typedef {object} KeyEventLike
@@ -82,6 +86,25 @@ function digitOf(code) {
 export function createComputerKeys(host) {
   /** @type {Map<string, number>} drum letters down: code -> note */
   const drumsDown = new Map();
+  /** The number key last pressed, and when, while a second press would still make a pair. */
+  let lastDigit = { digit: 0, at: 0 };
+
+  /**
+   * A number key: the first press chooses the group at once. The same number
+   * again, quickly, does what the group's play button does: it starts the
+   * part repeating, or stops it. A third press starts a new pair.
+   * @param {number} digit @param {number} at
+   */
+  function pressDigit(digit, at) {
+    const second = lastDigit.digit === digit && at - lastDigit.at >= 0 && at - lastDigit.at <= DOUBLE_PRESS_MS;
+    lastDigit = second ? { digit: 0, at: 0 } : { digit, at };
+    host.run((s) => {
+      const group = s.snapshot().groups[digit - 1];
+      if (!group) return;
+      if (!second) s.selectGroup(group.id);
+      else if (host.started()) s.loopButton(group.id);
+    });
+  }
 
   /** @param {Session} s @param {number} by */
   function moveSection(s, by) {
@@ -146,12 +169,10 @@ export function createComputerKeys(host) {
     if (!digit && !action) return false;
     if (event.repeat) return done();
     if (digit) {
-      host.run((s) => {
-        const group = s.snapshot().groups[digit - 1];
-        if (group) s.selectGroup(group.id);
-      });
+      pressDigit(digit, typeof event.timeStamp === 'number' ? event.timeStamp : performance.now());
       return done();
     }
+    lastDigit = { digit: 0, at: 0 }; // another key in between: the next number starts afresh
     if (NEEDS_SOUND.has(action) && !host.started()) return done();
     act(action);
     return done();

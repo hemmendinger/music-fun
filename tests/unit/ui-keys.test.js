@@ -57,6 +57,48 @@ test('computer keys: numbers choose a group, arrows the next or previous, bracke
   assert.equal(keys.keyDown(key('KeyQ')), false, 'other keys are left alone');
 });
 
+test('computer keys: a number pressed twice quickly plays that group, and stops it the same way', () => {
+  const { rig, keys } = keysRig();
+  keys.keyDown(key('Digit2', { timeStamp: 1000 }));
+  assert.equal(rig.snap().selected?.id, 'lead', 'the first press chooses at once');
+  assert.equal(rig.group('lead').repeating, false, 'one press only chooses');
+  keys.keyDown(key('Digit2', { timeStamp: 1250 }));
+  assert.equal(rig.group('lead').repeating, true, 'the second press plays it');
+  assert.equal(rig.snap().selected?.id, 'lead');
+  keys.keyDown(key('Digit2', { timeStamp: 1400 }));
+  assert.equal(rig.group('lead').repeating, true, 'a third press starts a new pair');
+  keys.keyDown(key('Numpad2', { timeStamp: 1600 }));
+  assert.equal(rig.group('lead').repeating, false, 'twice again stops it');
+
+  keys.keyDown(key('Digit1', { timeStamp: 3000 }));
+  keys.keyDown(key('Digit1', { timeStamp: 3000 + 401 }));
+  assert.equal(rig.group('bass').repeating, false, 'too slow is two single presses');
+  keys.keyDown(key('Digit1', { timeStamp: 3600 }));
+  assert.equal(rig.group('bass').repeating, true, 'but the next one pairs with the last');
+  keys.keyDown(key('Digit1', { timeStamp: 4000 }));
+  keys.keyDown(key('Digit1', { timeStamp: 4100 }));
+  assert.equal(rig.group('bass').repeating, false);
+
+  keys.keyDown(key('Digit3', { timeStamp: 5000 }));
+  keys.keyDown(key('Digit1', { timeStamp: 5100 }));
+  assert.equal(rig.snap().selected?.id, 'bass');
+  assert.ok(!rig.group('drums').repeating && !rig.group('bass').repeating, 'two different numbers only choose');
+
+  keys.keyDown(key('Digit3', { timeStamp: 6000 }));
+  keys.keyDown(key('Digit3', { timeStamp: 6100, repeat: true }));
+  assert.equal(rig.group('drums').repeating, false, 'a held number is not a second press');
+  keys.keyDown(key('ArrowRight', { timeStamp: 6150 }));
+  keys.keyDown(key('Digit3', { timeStamp: 6200 }));
+  assert.equal(rig.group('drums').repeating, false, 'nor is one with another key in between');
+  assert.equal(rig.snap().selected?.id, 'drums');
+
+  const before = keysRig({}, false);
+  before.keys.keyDown(key('Digit2', { timeStamp: 1000 }));
+  before.keys.keyDown(key('Digit2', { timeStamp: 1100 }));
+  assert.equal(before.rig.snap().selected?.id, 'lead');
+  assert.equal(before.rig.group('lead').repeating, false, 'nothing plays before Start');
+});
+
 test('computer keys: Preview, Repeat, Start over, Stage only and Esc', () => {
   const { rig, keys, stageOnly } = keysRig();
   keys.keyDown(key('Comma'));

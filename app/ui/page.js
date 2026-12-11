@@ -162,7 +162,7 @@ export function createPage(root, options = {}) {
   const tuning = createTuningPanel({ storage, clipboard: options.clipboard || null });
   const details = createDetailsPanel();
   const keyRows = [
-    ['1 to 9', 'choose a group'], [KEY_LABELS.previousGroup + ' ' + KEY_LABELS.nextGroup, 'group before or after'],
+    ['1 to 9', 'choose a group; twice quickly plays it'], [KEY_LABELS.previousGroup + ' ' + KEY_LABELS.nextGroup, 'group before or after'],
     [KEY_LABELS.preview, 'Preview'], [KEY_LABELS.previousSection + ' ' + KEY_LABELS.nextSection, 'section before or after'],
     [KEY_LABELS.repeat, 'Repeat'], [KEY_LABELS.startOver, 'Start over'],
     [KEY_LABELS.stageOnly, 'Stage only'], [KEY_LABELS.stop, 'Stop everything']

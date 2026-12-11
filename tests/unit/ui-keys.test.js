@@ -60,6 +60,59 @@ test('computer keys: numbers choose a group, arrows the next or previous, bracke
   assert.equal(keys.keyDown(key('KeyQ')), false, 'other keys are left alone');
 });
 
+test('computer keys: Space presses Start until the sound is on, and is left alone after that', () => {
+  const rig = makeRig();
+  let started = false;
+  let canStart = false;
+  let presses = 0;
+  const keys = createComputerKeys({
+    run: (fn) => fn(rig.session),
+    started: () => started,
+    drumsOn: () => false,
+    drumGroup: () => null,
+    toggleStageOnly: () => {},
+    start: () => {
+      if (!canStart) return false;
+      presses++;
+      started = true;
+      return true;
+    }
+  });
+
+  // Start cannot be pressed yet (the songs are still loading): Space is left alone.
+  let event = key('Space');
+  assert.equal(keys.keyDown(event), false);
+  assert.equal(event.prevented(), false);
+  canStart = true;
+
+  // In a chooser Space belongs to the chooser.
+  assert.equal(keys.keyDown(key('Space', { target: document.createElement('select') })), false);
+  assert.equal(presses, 0);
+
+  event = key('Space');
+  assert.equal(keys.keyDown(event), true);
+  assert.equal(event.prevented(), true, 'so it does not also press the button that has the keyboard');
+  assert.equal(presses, 1);
+
+  // The rest of that press does nothing else, however long Space is held.
+  const held = key('Space', { repeat: true });
+  assert.equal(keys.keyDown(held), true);
+  assert.equal(held.prevented(), true);
+  const up = key('Space');
+  assert.equal(keys.keyUp(up), true);
+  assert.equal(up.prevented(), true);
+  assert.equal(presses, 1);
+
+  // With the sound on, Space is the browser's again: the page neither uses it nor stops it.
+  event = key('Space');
+  assert.equal(keys.keyDown(event), false);
+  assert.equal(event.prevented(), false);
+  const later = key('Space');
+  assert.equal(keys.keyUp(later), false);
+  assert.equal(later.prevented(), false);
+  assert.equal(presses, 1);
+});
+
 test('computer keys: a number pressed twice quickly plays that group, and stops it the same way', () => {
   const { rig, keys } = keysRig();
   keys.keyDown(key('Digit2', { timeStamp: 1000 }));
@@ -387,6 +440,17 @@ test('the page in a container: it builds, shows the session, and goes to Stage o
   assert.ok(page.parts.stopButton.disabled, 'nothing to stop before Start');
   page.parts.startButton.click();
   assert.equal(starts, 1);
+
+  // Space presses Start too, unless Start cannot be pressed, and no longer once the sound is on.
+  assert.equal(page.keys.keyDown(key('Space')), true);
+  page.keys.keyUp(key('Space'));
+  assert.equal(starts, 2);
+  page.setStartButton({ text: 'Start', disabled: true });
+  assert.equal(page.keys.keyDown(key('Space')), false);
+  page.setStartButton({ text: 'Start', disabled: false });
+  page.setStarted(true);
+  assert.equal(page.keys.keyDown(key('Space')), false);
+  assert.equal(starts, 2);
 
   page.setStarted(true);
   rig.session.selectGroup('lead');

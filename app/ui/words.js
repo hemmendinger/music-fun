@@ -61,7 +61,9 @@ function wrongPart(sel) {
  */
 export function promptFor(snap, info) {
   const keys = info.keys || {};
-  if (!info.started) return { tone: 'start', text: 'Click Start, at the top right, to turn on the sound.' };
+  if (!info.started) {
+    return { tone: 'start', text: 'Click Start, at the top right' + (keys.start ? ', or press ' + keys.start + ',' : '') + ' to turn on the sound.' };
+  }
   if (!snap.songId) return { tone: 'none', text: 'There is no song to play.' };
   const sel = snap.selected;
   const group = sel ? snap.groups.find((g) => g.id === sel.id) : null;

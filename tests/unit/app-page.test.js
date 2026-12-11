@@ -58,7 +58,7 @@ test('the whole page: Start, keys from a fake keyboard, the prompts, the repeat,
 
     // Before Start
     assert.equal(status(), 'Click Start to turn on the sound and listen for your keyboard.');
-    assert.equal(prompt(), 'Click Start, at the top right, to turn on the sound.');
+    assert.equal(prompt(), 'Click Start, at the top right, or press Space, to turn on the sound.');
     assert.ok(/** @type {HTMLButtonElement} */ ($('.act-preview')).disabled, 'Preview waits for Start');
     const canvas = /** @type {HTMLCanvasElement} */ ($('#stage'));
     assert.ok(Math.abs(canvas.width / canvas.height - 16 / 9) < 0.01, 'the stage is 16:9');

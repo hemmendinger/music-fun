@@ -165,7 +165,8 @@ export function createPage(root, options = {}) {
     ['1 to 9', 'choose a group; twice quickly plays or stops it'], [KEY_LABELS.previousGroup + ' ' + KEY_LABELS.nextGroup, 'group before or after'],
     [KEY_LABELS.preview, 'Preview'], [KEY_LABELS.previousSection + ' ' + KEY_LABELS.nextSection, 'section before or after'],
     [KEY_LABELS.repeat, 'Repeat'], [KEY_LABELS.startOver, 'Start over'],
-    [KEY_LABELS.stageOnly, 'Stage only'], [KEY_LABELS.stop, 'Stop everything']
+    [KEY_LABELS.stageOnly, 'Stage only'], [KEY_LABELS.stop, 'Stop everything'],
+    [KEY_LABELS.start, 'Start, until the sound is on']
   ];
   const keyHelp = h('section', { className: 'panel key-help' }, [
     h('h2', { text: 'Computer keys' }),
@@ -193,6 +194,11 @@ export function createPage(root, options = {}) {
       return drumGroup;
     },
     toggleStageOnly: () => setStageOnly(!stageOnly),
+    start: () => {
+      if (started || startButton.disabled || !options.onStart) return false;
+      options.onStart();
+      return true;
+    },
     stop: stopAll,
     pressGap: (ms) => details.pressGap(ms, DOUBLE_PRESS_MS)
   });

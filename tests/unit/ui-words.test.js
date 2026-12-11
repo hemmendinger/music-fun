@@ -32,7 +32,7 @@ test('words: key lists and section names read naturally', () => {
 
 test('prompt: before Start, and with no song', () => {
   const rig = makeRig();
-  assert.deepEqual(say(rig, false), { tone: 'start', text: 'Click Start, at the top right, to turn on the sound.' });
+  assert.deepEqual(say(rig, false), { tone: 'start', text: 'Click Start, at the top right, or press Space, to turn on the sound.' });
   const empty = makeRig({ songs: [] });
   assert.equal(say(empty).text, 'There is no song to play.');
 });
@@ -100,7 +100,7 @@ test('prompt: free play asks for nothing and calls no key wrong', () => {
   rig.release(61);
   rig.runTo(10.2);
   assert.equal(say(rig).text, 'Free play. Press any keys you like: none is wrong.', 'a key the part does not have changes nothing');
-  assert.equal(say(rig, false).text, 'Click Start, at the top right, to turn on the sound.', 'before Start it still asks for Start');
+  assert.equal(say(rig, false).text, 'Click Start, at the top right, or press Space, to turn on the sound.', 'before Start it still asks for Start');
 
   rig.session.loopButton();
   assert.deepEqual(say(rig), { tone: 'repeat', text: 'This part repeats by itself. Play anything you like over it. Press Repeat (.) to stop it.' });

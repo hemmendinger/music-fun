@@ -3,6 +3,8 @@
 // pressed twice quickly plays or stops that group, as its play button does. Esc stops
 // everything, and a few keys that are not letters work the buttons. With the
 // "Drums on the computer keys" option on, seven letters play the drum group.
+// Space presses Start, and only until the sound is on: after that the page
+// leaves Space alone.
 //
 // Keys are matched by where they sit (event.code), so they stay in the same
 // place whatever the keyboard's language.
@@ -13,6 +15,7 @@ import { DRUM_LETTERS } from './options.js';
 
 /** What each button's key is called on screen. */
 export const KEY_LABELS = {
+  start: 'Space',
   stop: 'Esc',
   preview: ',',
   repeat: '.',
@@ -80,10 +83,12 @@ function digitOf(code) {
  *   drumsOn: () => boolean,
  *   drumGroup: () => string | null,
  *   toggleStageOnly: () => void,
+ *   start?: () => boolean,
  *   stop?: () => void,
  *   pressGap?: (ms: number) => void
  * }} host
  *   drumsOn: the "Drums on the computer keys" option. drumGroup: the group the drum letters play.
+ *   start: presses Start if it can be pressed, and says whether it did. Space calls it until the sound is on.
  *   stop: what Esc does; left out, Esc stops the session's sound.
  *   pressGap: told how far apart two presses of the same number were, whether or not they made a double press.
  */
@@ -94,6 +99,8 @@ export function createComputerKeys(host) {
   const NO_DIGIT = { digit: 0, at: 0, before: null };
   /** The number key last pressed, when, and the group chosen before it, while a second press would still make a pair. */
   let lastDigit = NO_DIGIT;
+  /** True while the press of Space that pressed Start is still down, so the rest of that press does nothing else. */
+  let spaceDown = false;
 
   /**
    * A number key: the first press chooses the group at once. The same number
@@ -174,6 +181,14 @@ export function createComputerKeys(host) {
     }
     if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return false;
 
+    // Space presses Start until the sound is on. After that it is the browser's again.
+    if (event.code === 'Space') {
+      if (spaceDown) return done();
+      if (event.repeat || host.started() || !host.start || !host.start()) return false;
+      spaceDown = true;
+      return done();
+    }
+
     const drum = DRUM_LETTERS.find((item) => item.code === event.code);
     if (drum) {
       if (event.repeat) return drumsDown.has(drum.code) ? done() : false;
@@ -201,6 +216,12 @@ export function createComputerKeys(host) {
 
   /** @param {KeyEventLike} event */
   function keyUp(event) {
+    if (event && event.code === 'Space' && spaceDown) {
+      // The end of the press that pressed Start: kept from the button that has the keyboard.
+      spaceDown = false;
+      if (event.preventDefault) event.preventDefault();
+      return true;
+    }
     if (!event || !drumsDown.has(event.code)) return false;
     const note = /** @type {number} */ (drumsDown.get(event.code));
     drumsDown.delete(event.code);
@@ -210,6 +231,7 @@ export function createComputerKeys(host) {
 
   /** The window lost the keyboard: any drum letter still down is let go. */
   function letGo() {
+    spaceDown = false;
     if (!drumsDown.size) return;
     drumsDown.clear();
     host.run((s) => s.inputGone(DRUM_INPUT));

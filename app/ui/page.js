@@ -131,8 +131,10 @@ export function createPage(root, options = {}) {
   });
   const stageChooser = h('label', { className: 'stage-chooser' }, [h('span', { text: 'Stage' }), stageSelect]);
   // The status is only as wide as its words, so the stage chooser sits right beside it.
+  // Empty and hidden until main.js learns which branch of the project this is.
+  const branchTag = h('span', { className: 'branch-tag', hidden: true });
   const header = h('header', { className: 'top' }, [
-    h('h1', { text: 'music-fun' }), songChooser, status, stageChooser, h('span', { className: 'top-space' }), startButton, stop.button
+    h('h1', { text: 'music-fun' }), branchTag, songChooser, status, stageChooser, h('span', { className: 'top-space' }), startButton, stop.button
   ]);
 
   // ---------- Stage and the part ----------
@@ -342,6 +344,6 @@ export function createPage(root, options = {}) {
     /** 'dancers' or 'kittens'. */
     stage: () => stageId,
     /** For tests and main.js. */
-    parts: { header, status, help, startButton, stopButton: stop.button, songSelect, songChooser, stageSelect, problems, groups, part, sections, options: optionsPanel, tuning, details: details }
+    parts: { header, branchTag, status, help, startButton, stopButton: stop.button, songSelect, songChooser, stageSelect, problems, groups, part, sections, options: optionsPanel, tuning, details: details }
   };
 }

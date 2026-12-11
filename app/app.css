@@ -103,6 +103,16 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   min-height: 56px;
 }
 .top h1 { margin: 0; font-size: 1.2rem; white-space: nowrap; }
+/* Which branch of the project the page is showing; hidden on main. */
+.branch-tag {
+  margin-left: calc(var(--gap) * -0.5);
+  padding: 1px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--dim);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
 .song-chooser, .stage-chooser { display: flex; align-items: center; gap: 6px; color: var(--dim); }
 .song-chooser select { max-width: 16em; }
 .stage-chooser { white-space: nowrap; }

@@ -14,6 +14,8 @@ You need Python 3 and Chrome (or Edge). There is nothing to install and nothing 
 
 Use wired speakers or headphones: Bluetooth adds a delay you will hear.
 
+On any git branch but `main`, the page shows the branch's name in the tab's title and beside the heading. With several copies of the project open at once, each on its own port, that tells them apart.
+
 ### Why there is a Start button
 
 A browser keeps a page silent until you click it or press a key on the computer's keyboard. A note played on a MIDI keyboard does not count, so without that click you could play and hear nothing. Start is that click. It turns on the sound and asks Chrome for your MIDI keyboard. If the sound goes to sleep later (a closed lid, a long time on another tab), the button says Start again and a click wakes it.

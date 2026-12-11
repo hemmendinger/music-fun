@@ -7,15 +7,18 @@
 With no port on the command line, the PORT environment variable is used if it
 is set.
 
-It differs from "python -m http.server" in two ways that matter here. The
+It differs from "python -m http.server" in three ways that matter here. The
 browser is told never to keep old copies of the files, so a reload always
-shows the latest code. And script files are always sent with a type that the
-browser accepts for modules, whatever this computer's settings say.
+shows the latest code. Script files are always sent with a type that the
+browser accepts for modules, whatever this computer's settings say. And at
+/__branch it says which git branch this folder is on, which the page shows.
 
 It answers this computer only, never the network.
 """
 import http.server
+import json
 import os
+import re
 import sys
 from functools import partial
 from pathlib import Path
@@ -35,8 +38,43 @@ TYPES = {
 }
 
 
+def branch_of(root):
+    """The git branch the folder is on, read from git's own files. '' when that cannot be told.
+
+    Off any branch, it is the start of the commit's own name instead.
+    """
+    try:
+        git = Path(root) / '.git'
+        if git.is_file():
+            # A linked copy of the project (a git worktree) has a file here,
+            # which says where its real git folder is.
+            pointer = git.read_text(encoding='utf-8').strip()
+            if not pointer.startswith('gitdir:'):
+                return ''
+            git = Path(root) / pointer[len('gitdir:'):].strip()
+        head = (git / 'HEAD').read_text(encoding='utf-8').strip()
+    except (OSError, UnicodeDecodeError):
+        return ''
+    if head.startswith('ref: refs/heads/'):
+        return head[len('ref: refs/heads/'):]
+    return head[:7] if re.fullmatch(r'[0-9a-f]{40,64}', head) else ''
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, **TYPES}
+
+    def do_GET(self):
+        # The page asks which branch it is showing, so that several copies of
+        # the project open at once can be told apart. Read afresh each time.
+        if self.path.split('?')[0] == '/__branch':
+            body = json.dumps({'branch': branch_of(ROOT)}).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        super().do_GET()
 
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')

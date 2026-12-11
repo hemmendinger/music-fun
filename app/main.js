@@ -19,6 +19,7 @@ import { createPage, savedSong } from './ui/page.js';
 import { restoreTuning } from './ui/tuning.js';
 import { KEY_LABELS } from './ui/keys.js';
 import { startTicker } from './ui/ticker.js';
+import { askBranch, showBranch } from './ui/branch.js';
 import * as words from './ui/words.js';
 
 /** @typedef {import('./session.js').Session} Session */
@@ -303,6 +304,10 @@ loadSongs().then((result) => {
 }, (err) => {
   page.setStatus({ kind: 'bad', lines: ['The songs could not be loaded.', err && err.message ? String(err.message) : String(err)] });
 });
+
+// Which branch of the project this is, for telling several open copies apart.
+const pageTitle = document.title;
+askBranch().then((branch) => showBranch(document, page.parts.branchTag, branch, pageTitle));
 
 // For looking around from the browser's console; nothing on the page uses it.
 /** @type {any} */ (window).musicFun = { session: () => session, stage, kittens, page, audio: () => audio };

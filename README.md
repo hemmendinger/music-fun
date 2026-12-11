@@ -14,6 +14,10 @@ You need Python 3 and Chrome (or Edge). There is nothing to install and nothing 
 
 Use wired speakers or headphones: Bluetooth adds a delay you will hear.
 
+### Why there is a Start button
+
+A browser keeps a page silent until you click it or press a key on the computer's keyboard. A note played on a MIDI keyboard does not count, so without that click you could play and hear nothing. Start is that click. It turns on the sound and asks Chrome for your MIDI keyboard. If the sound goes to sleep later (a closed lid, a long time on another tab), the button says Start again and a click wakes it.
+
 ## Your own songs
 
 `app/songs/example.js` is an example song, and its comments explain how a song is written. To add your own, copy it to a name ending in `.local.js` in the same folder (for example `my-song.local.js`), change the notes, and reload the page. Your own songs are listed first. Git ignores files ending in `.local.js`, so a song's notes stay on your computer.

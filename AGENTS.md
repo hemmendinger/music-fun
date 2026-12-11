@@ -5,6 +5,7 @@
 Several sessions may work on this project at the same time. These rules keep one session from overwriting another's work.
 
 - **One writer per folder.** Do your work in your own copy of the project (a git worktree) on your own branch. If you are in the main project folder and see commits or changed files that are not yours, stop and tell the owner before changing anything.
+- **Catch up with `dev` before you change anything.** The app cuts a new copy from the `dev` that is on GitHub, which can be behind the `dev` on this computer. Run `git merge --ff-only dev` first. If it refuses, tell the owner and wait.
 - **Short branches from `dev`.** Start your branch from `dev` and give it one task. Commit as you go, in small commits that say what changed and why. When the task is done, the branch is done: start the next task on a new branch from the latest `dev`.
 - **Run the tests before you say a task is done.** `python tools/run_tests.py` is safe to run while other sessions run it too.
 - **Do not join your own branch into `dev`.** Say that it is ready. Branches are joined into `dev` in the main project folder, one at a time, with the tests run after each one.
